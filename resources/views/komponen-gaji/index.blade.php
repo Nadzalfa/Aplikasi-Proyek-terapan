@@ -1,0 +1,6 @@
+@extends('layouts.app') @section('title','Komponen Gaji') @section('content')
+<div class="page-title"><h1>Komponen Gaji</h1><a class="btn btn-primary" href="{{ route('komponen-gaji.create') }}">Tambah Komponen</a></div>
+<div class="card table-wrap"><table><thead><tr><th>Pegawai</th><th>Gaji Pokok</th><th>Transportasi</th><th>BPJS</th><th>Tunjangan Lain</th><th>Total Tunjangan</th><th>Berlaku Mulai</th><th>Status</th><th>Aksi</th></tr></thead><tbody>
+@forelse($komponen as $item)<tr><td>{{ $item->pegawai->nama }}</td><td>Rp {{ number_format($item->gaji_pokok,0,',','.') }}</td><td>Rp {{ number_format($item->tunjangan_transportasi,0,',','.') }}</td><td>Rp {{ number_format($item->tunjangan_bpjs,0,',','.') }}</td><td>Rp {{ number_format($item->tunjangan_lain,0,',','.') }}</td><td>Rp {{ number_format($item->tunjangan,0,',','.') }}</td><td>{{ $item->berlaku_mulai->format('d/m/Y') }}</td><td><span class="badge {{ $item->aktif?'badge-success':'badge-danger' }}">{{ $item->aktif?'Aktif':'Tidak Aktif' }}</span></td><td><a class="btn btn-secondary" href="{{ route('komponen-gaji.edit',$item) }}">Edit</a></td></tr>
+@empty<tr><td colspan="6" class="empty">Belum ada komponen gaji</td></tr>@endforelse</tbody></table></div><div class="pagination">{{ $komponen->links() }}</div>
+@endsection

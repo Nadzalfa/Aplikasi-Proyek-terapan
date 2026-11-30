@@ -1,0 +1,37 @@
+<?php
+
+namespace App\Http\Requests;
+
+use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Foundation\Http\FormRequest;
+
+class SimpanKasMasukRequest extends FormRequest
+{
+    /**
+     * Determine if the user is authorized to make this request.
+     */
+    public function authorize(): bool
+    {
+        return auth()->check();
+    }
+
+    /**
+     * Get the validation rules that apply to the request.
+     *
+     * @return array<string, ValidationRule|array<mixed>|string>
+     */
+    public function rules(): array
+    {
+        return [
+            'jenis_sumber' => [
+                'required',
+                $this->routeIs('pembayaran-spp.store') ? 'in:SPP' : 'in:Dana BOS,Donatur',
+            ],
+            'siswa_id' => ['required_if:jenis_sumber,SPP', 'nullable', 'exists:siswa,id'],
+            'sumber_dana_id' => ['required_unless:jenis_sumber,SPP', 'nullable', 'exists:sumber_dana,id'],
+            'tanggal' => ['required', 'date'],
+            'nominal' => ['required', 'numeric', 'gt:0'],
+            'keterangan' => ['nullable', 'string', 'max:255'],
+        ];
+    }
+}
