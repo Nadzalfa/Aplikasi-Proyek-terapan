@@ -12,14 +12,14 @@
             @endif
             <td><a href="{{ route('jurnal.show',$item) }}">{{ $baris->akun->nama }}</a><br><small>{{ $item->keterangan }} · {{ $item->nomor_jurnal }}</small></td>
             <td>{{ $baris->akun->kode }}</td>
-            <td>{{ (float) $baris->debit != 0 ? 'Rp ' . number_format($baris->debit,0,',','.') : '-' }}</td>
-            <td>{{ (float) $baris->kredit != 0 ? 'Rp ' . number_format($baris->kredit,0,',','.') : '-' }}</td>
+            <td>Rp {{ number_format($baris->debit,0,',','.') }}</td>
+            <td>Rp {{ number_format($baris->kredit,0,',','.') }}</td>
         </tr>
     @endforeach
     <tr>
         <th colspan="3">Total Jurnal</th>
-        <th>{{ (float) $item->detail->sum('debit') != 0 ? 'Rp ' . number_format($item->detail->sum('debit'),0,',','.') : '-' }}</th>
-        <th>{{ (float) $item->detail->sum('kredit') != 0 ? 'Rp ' . number_format($item->detail->sum('kredit'),0,',','.') : '-' }}</th>
+        <th>Rp {{ number_format($item->detail->sum('debit'),0,',','.') }}</th>
+        <th>Rp {{ number_format($item->detail->sum('kredit'),0,',','.') }}</th>
     </tr>
 @empty
     <tr><td colspan="5" class="empty">Belum ada jurnal</td></tr>

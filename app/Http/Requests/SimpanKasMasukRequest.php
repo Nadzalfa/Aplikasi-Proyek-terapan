@@ -25,12 +25,13 @@ class SimpanKasMasukRequest extends FormRequest
         return [
             'jenis_sumber' => [
                 'required',
-                $this->routeIs('pembayaran-spp.store') ? 'in:SPP' : 'in:Dana BOS,Donatur',
+                $this->routeIs('pembayaran-spp.store') ? 'in:SPP' : 'in:SPP,Dana BOS,Donatur',
             ],
             'siswa_id' => ['required_if:jenis_sumber,SPP', 'nullable', 'exists:siswa,id'],
+            'periode_spp' => ['required_if:jenis_sumber,SPP', 'nullable', 'date_format:Y-m-d'],
             'sumber_dana_id' => ['required_unless:jenis_sumber,SPP', 'nullable', 'exists:sumber_dana,id'],
             'tanggal' => ['required', 'date'],
-            'nominal' => ['required', 'numeric', 'gt:0'],
+            'nominal' => ['required_unless:jenis_sumber,SPP', 'nullable', 'numeric', 'gt:0'],
             'keterangan' => ['nullable', 'string', 'max:255'],
         ];
     }

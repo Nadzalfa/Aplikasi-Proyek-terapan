@@ -24,6 +24,7 @@ class DataAwalSeeder extends Seeder
             ['kode' => '4002', 'nama' => 'Pendapatan Dana BOS', 'jenis' => 'pendapatan', 'posisi_normal' => 'kredit'],
             ['kode' => '4003', 'nama' => 'Pendapatan Donatur', 'jenis' => 'pendapatan', 'posisi_normal' => 'kredit'],
             ['kode' => '5001', 'nama' => 'Beban Penggajian', 'jenis' => 'beban', 'posisi_normal' => 'debit'],
+
         ];
         foreach ($akun as $data) {
             Akun::updateOrCreate(['kode' => $data['kode']], $data);

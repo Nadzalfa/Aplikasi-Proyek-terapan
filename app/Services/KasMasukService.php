@@ -6,6 +6,7 @@ use App\Models\Akun;
 use App\Models\KasMasuk;
 use App\Models\Siswa;
 use App\Models\SumberDana;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -21,6 +22,7 @@ class KasMasukService
         if ((float) $data['nominal'] <= 0) {
             throw new InvalidArgumentException('Nominal kas masuk harus lebih besar dari nol.');
         }
+        $sumberDana = null;
         if ($data['jenis_sumber'] !== 'SPP') {
             $sumberDana = SumberDana::findOrFail($data['sumber_dana_id']);
             if ($sumberDana->jenis !== $data['jenis_sumber']) {
@@ -31,22 +33,53 @@ class KasMasukService
             }
         }
 
-        return DB::transaction(function () use ($data) {
+        return DB::transaction(function () use ($data, $sumberDana) {
+            $kas = Akun::where('kode', '1001')->lockForUpdate()->firstOrFail();
             $siswa = null;
+
             if ($data['jenis_sumber'] === 'SPP') {
                 $siswa = Siswa::whereKey($data['siswa_id'])->lockForUpdate()->firstOrFail();
-                if (!$siswa->jenjang) {
-                    throw new InvalidArgumentException('Atur jenjang pendidikan siswa sebelum mencatat pembayaran SPP.');
+                if (!$siswa->aktif) {
+                    throw new InvalidArgumentException('Pembayaran SPP hanya dapat dicatat untuk siswa aktif.');
+                }
+
+                $periodeSpp = Carbon::parse($data['periode_spp'])->startOfMonth();
+                $sudahDibayarBulanIni = KasMasuk::where('jenis_sumber', 'SPP')
+                    ->where('siswa_id', $siswa->id)
+                    ->where(function ($query) use ($periodeSpp) {
+                        $query->whereDate('periode_spp', $periodeSpp->toDateString())
+                            ->orWhere(function ($legacyQuery) use ($periodeSpp) {
+                                $legacyQuery->whereNull('periode_spp')
+                                    ->whereYear('tanggal', $periodeSpp->year)
+                                    ->whereMonth('tanggal', $periodeSpp->month);
+                            });
+                    })
+                    ->whereNull('dibatalkan_pada')
+                    ->exists();
+                if ($sudahDibayarBulanIni) {
+                    throw new InvalidArgumentException('Pembayaran SPP siswa ini untuk bulan dan tahun tersebut sudah tercatat.');
+                }
+            } else {
+                $duplikat = KasMasuk::where('jenis_sumber', $data['jenis_sumber'])
+                    ->where('sumber_dana_id', $data['sumber_dana_id'])
+                    ->whereDate('tanggal', $data['tanggal'])
+                    ->where('nominal', $data['nominal'])
+                    ->where('keterangan', $data['keterangan'] ?? null)
+                    ->whereNull('dibatalkan_pada')
+                    ->exists();
+                if ($duplikat) {
+                    throw new InvalidArgumentException('Transaksi kas masuk yang sama pada tanggal tersebut sudah tercatat.');
                 }
             }
 
             $kasMasuk = KasMasuk::create([
                 'nomor_transaksi' => 'KM-' . now()->format('YmdHis') . '-' . random_int(100, 999),
                 'jenis_sumber' => $data['jenis_sumber'],
-                'siswa_id' => $data['jenis_sumber'] === 'SPP' ? $data['siswa_id'] : null,
                 'jenjang' => $siswa?->jenjang,
+                'siswa_id' => $data['jenis_sumber'] === 'SPP' ? $data['siswa_id'] : null,
+                'periode_spp' => $data['jenis_sumber'] === 'SPP' ? $periodeSpp : null,
                 'sumber_dana_id' => $data['jenis_sumber'] === 'SPP' ? null : ($data['sumber_dana_id'] ?? null),
-                'nama_sumber' => $data['jenis_sumber'] === 'SPP' ? null : SumberDana::findOrFail($data['sumber_dana_id'])->nama,
+                'nama_sumber' => $data['jenis_sumber'] === 'SPP' ? null : $sumberDana->nama,
                 'tanggal' => $data['tanggal'],
                 'nominal' => $data['nominal'],
                 'keterangan' => $data['keterangan'] ?? null,
@@ -58,7 +91,6 @@ class KasMasukService
                 'Dana BOS' => '4002',
                 'Donatur' => '4003',
             };
-            $kas = Akun::where('kode', '1001')->firstOrFail();
             $pendapatan = Akun::where('kode', $kodePendapatan)->firstOrFail();
             $this->jurnal->buat(
                 $data['tanggal'],

@@ -4,10 +4,11 @@
 <div class="page-title"><div><h1>Ringkasan Keuangan</h1><small>Pembaruan dari data dan transaksi aktual</small></div></div>
 @role('Admin Keuangan')
 <section class="dashboard-section">
+    <div class="section-heading"><span class="section-marker marker-master">Master Data</span><h2>Data Dasar</h2></div>
     <div class="grid-4">
         <a class="card metric dashboard-link" href="{{ route('siswa.index') }}"><div class="metric-label">Siswa Aktif</div><div class="metric-value">{{ $jumlahSiswa }}</div><div class="metric-action">Kelola Data Siswa</div></a>
-        <a class="card metric dashboard-link" href="{{ route('pegawai.index') }}"><div class="metric-label">Guru Aktif</div><div class="metric-value">{{ $jumlahPegawai }}</div><div class="metric-action">Kelola Data Pegawai</div></a>
-        <a class="card metric dashboard-link" href="{{ route('komponen-gaji.index') }}"><div class="metric-label">Komponen Gaji Aktif</div><div class="metric-value">{{ $jumlahKomponenGaji }}</div><div class="metric-action">Kelola Gaji Pegawai</div></a>
+        <a class="card metric dashboard-link" href="{{ route('pegawai.index') }}"><div class="metric-label">Guru/Pegawai Aktif</div><div class="metric-value">{{ $jumlahPegawai }}</div><div class="metric-action">Kelola Data Pegawai</div></a>
+        <a class="card metric dashboard-link" href="{{ route('penggajian.index') }}"><div class="metric-label">Komponen Gaji Aktif</div><div class="metric-value">{{ $jumlahKomponenGaji }}</div><div class="metric-action">Kelola Gaji Pegawai</div></a>
         <a class="card metric dashboard-link" href="{{ route('sumber-dana.index') }}"><div class="metric-label">Sumber Dana Aktif</div><div class="metric-value">{{ $jumlahSumberDana }}</div><div class="metric-action">Kelola Dana BOS/Donatur</div></a>
     </div>
 </section>
@@ -15,6 +16,7 @@
 
 @role('Pimpinan')
 <section class="dashboard-section">
+    <div class="section-heading"><span class="section-marker marker-master">Master Data</span><h2>Data Dasar</h2></div>
     <div class="grid-4">
         <div class="card metric"><div class="metric-label">Siswa Aktif</div><div class="metric-value">{{ $jumlahSiswa }}</div></div>
         <div class="card metric"><div class="metric-label">Guru/Pegawai Aktif</div><div class="metric-value">{{ $jumlahPegawai }}</div></div>
@@ -23,8 +25,9 @@
 @endrole
 
 <section class="dashboard-section">
+    <div class="section-heading"><span class="section-marker marker-transaksi">Transaksi</span><h2>Ringkasan Keuangan</h2></div>
 <div class="grid-4">
-    <div class="card metric"><div class="metric-label">Kas Masuk</div><div class="metric-value">Rp {{ number_format($kasMasuk,0,',','.') }}</div>@role('Admin Keuangan')<div class="metric-action"><a href="{{ route('pembayaran-spp.index') }}">Buka Pembayaran SPP</a></div>@endrole</div>
+    <div class="card metric"><div class="metric-label">Kas Masuk</div><div class="metric-value">Rp {{ number_format($kasMasuk,0,',','.') }}</div></div>
     <div class="card metric"><div class="metric-label">Kas Keluar</div><div class="metric-value">Rp {{ number_format($kasKeluar,0,',','.') }}</div></div>
     <div class="card metric"><div class="metric-label">Saldo Kas</div><div class="metric-value">Rp {{ number_format($saldoKas,0,',','.') }}</div></div>
 </div>

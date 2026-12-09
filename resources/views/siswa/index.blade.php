@@ -7,8 +7,8 @@
 <tr>
 <td>{{ $item->nis }}</td>
 <td>{{ $item->nama }}</td>
-<td>{{ $item->jenjang ?? 'Belum diatur' }}</td>
-<td>{{ $item->kelas ? ($item->jenjang === 'TK' ? 'TK ' . $item->kelas : $item->kelas) : '-' }}</td>
+<td>{{ $item->jenjang ?? '-' }}</td>
+<td>{{ $item->kelas ?? '-' }}</td>
 <td>{{ $item->nomor_telepon ?? '-' }}</td>
 <td><span class="badge {{ $item->aktif?'badge-success':'badge-danger' }}">{{ $item->aktif?'Aktif':'Tidak Aktif' }}</span></td>
 <td class="actions"><a class="btn btn-secondary" href="{{ route('siswa.show',$item) }}">Detail</a>@role('Admin Keuangan')<a class="btn btn-secondary" href="{{ route('siswa.edit',$item) }}">Edit</a>@endrole</td>

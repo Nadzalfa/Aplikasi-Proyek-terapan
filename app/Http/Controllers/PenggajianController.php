@@ -4,17 +4,49 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\BuatPenggajianRequest;
 use App\Models\DetailPenggajian;
+use App\Models\KomponenGaji;
 use App\Models\PeriodePenggajian;
 use App\Services\PenggajianService;
 use Illuminate\Http\Request;
 
 class PenggajianController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        $statusPembayaran = in_array($request->query('status_pembayaran'), [
+            'semua',
+            'sudah_dibayarkan',
+            'belum_dibayarkan',
+        ], true) ? $request->query('status_pembayaran') : 'semua';
+        $tahunOptions = PeriodePenggajian::query()
+            ->select('tahun')
+            ->distinct()
+            ->orderByDesc('tahun')
+            ->pluck('tahun')
+            ->map(fn ($tahun) => (int) $tahun);
+        $tahunDefault = $tahunOptions->contains(now()->year)
+            ? now()->year
+            : $tahunOptions->first();
+        $tahun = $request->filled('tahun') ? (int) $request->query('tahun') : $tahunDefault;
+        if ($tahun && !$tahunOptions->contains($tahun)) {
+            $tahun = $tahunDefault;
+        }
+
         return view('penggajian.index', [
+            'komponen' => KomponenGaji::with('pegawai')
+                ->latest()
+                ->paginate(20, ['*'], 'komponen_page')
+                ->withQueryString(),
             'detail' => DetailPenggajian::with(['pegawai', 'periode'])
-                ->latest()->paginate(20),
+                ->when($tahun, fn ($query) => $query->whereHas('periode', fn ($periode) => $periode->where('tahun', $tahun)))
+                ->when($statusPembayaran === 'sudah_dibayarkan', fn ($query) => $query->where('status', 'Dibayarkan'))
+                ->when($statusPembayaran === 'belum_dibayarkan', fn ($query) => $query->where('status', '!=', 'Dibayarkan'))
+                ->latest()
+                ->paginate(20, ['*'], 'penggajian_page')
+                ->withQueryString(),
+            'statusPembayaran' => $statusPembayaran,
+            'tahunOptions' => $tahunOptions,
+            'tahun' => $tahun,
         ]);
     }
     public function create() { return view('penggajian.create'); }
@@ -36,21 +68,6 @@ class PenggajianController extends Controller
         try {
             $service->ajukanDetail($detail_penggajian);
             return back()->with('berhasil', 'Gaji pegawai diajukan untuk persetujuan.');
-        } catch (\InvalidArgumentException $e) {
-            return back()->withErrors(['penggajian' => $e->getMessage()]);
-        }
-    }
-
-    public function ajukanBanyak(Request $request, PenggajianService $service)
-    {
-        $data = $request->validate([
-            'detail_ids' => ['required', 'array', 'min:1'],
-            'detail_ids.*' => ['required', 'integer', 'distinct', 'exists:detail_penggajian,id'],
-        ]);
-
-        try {
-            $jumlah = $service->ajukanBanyak($data['detail_ids']);
-            return back()->with('berhasil', $jumlah . ' penggajian berhasil diajukan untuk persetujuan.');
         } catch (\InvalidArgumentException $e) {
             return back()->withErrors(['penggajian' => $e->getMessage()]);
         }

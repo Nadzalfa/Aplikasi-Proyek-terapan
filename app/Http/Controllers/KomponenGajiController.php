@@ -9,7 +9,7 @@ use App\Services\LogAktivitasService;
 
 class KomponenGajiController extends Controller
 {
-    public function index() { return view('komponen-gaji.index', ['komponen' => KomponenGaji::with('pegawai')->latest()->paginate(20)]); }
+    public function index() { return redirect()->route('penggajian.index'); }
     public function create() { return view('komponen-gaji.create', ['pegawai' => Pegawai::where('aktif', true)->get()]); }
     public function store(SimpanKomponenGajiRequest $request, LogAktivitasService $log)
     {
@@ -19,7 +19,7 @@ class KomponenGajiController extends Controller
             + (float) $data['tunjangan_lain'];
         $komponen = KomponenGaji::create($data);
         $log->catat('MENAMBAH', 'Komponen Gaji', $komponen->id, 'Memperbarui komponen gaji pegawai');
-        return back()->with('berhasil', 'Komponen gaji berhasil disimpan.');
+        return redirect()->route('penggajian.index')->with('berhasil', 'Komponen gaji berhasil disimpan.');
     }
     public function show(KomponenGaji $komponen_gaji) { return view('komponen-gaji.show', ['komponen' => $komponen_gaji]); }
     public function edit(KomponenGaji $komponen_gaji) { return view('komponen-gaji.edit', ['komponen' => $komponen_gaji, 'pegawai' => Pegawai::where('aktif', true)->get()]); }
@@ -31,7 +31,7 @@ class KomponenGajiController extends Controller
             + (float) $data['tunjangan_lain'];
         $komponen_gaji->update($data);
         $log->catat('MEMPERBARUI', 'Komponen Gaji', $komponen_gaji->id, 'Memperbarui komponen gaji pegawai');
-        return back()->with('berhasil', 'Komponen gaji berhasil diperbarui.');
+        return redirect()->route('penggajian.index')->with('berhasil', 'Komponen gaji berhasil diperbarui.');
     }
     public function destroy(KomponenGaji $komponen_gaji, LogAktivitasService $log)
     {

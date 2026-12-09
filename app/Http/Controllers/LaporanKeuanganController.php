@@ -62,7 +62,7 @@ class LaporanKeuanganController extends Controller
         $sampai = $request->input('sampai', now()->endOfMonth()->toDateString());
         $namaFile = 'laporan-keuangan-' . $dari . '-' . $sampai . '.csv';
         $kasMasuk = KasMasuk::whereNull('dibatalkan_pada')->whereBetween('tanggal', [$dari, $sampai])->get();
-        $kasKeluar = KasKeluar::whereBetween('tanggal', [$dari, $sampai])->get();
+        $kasKeluar = KasKeluar::with('detailPenggajian')->whereBetween('tanggal', [$dari, $sampai])->get();
 
         $headers = [
             'Content-Type' => 'text/csv',
@@ -72,7 +72,7 @@ class LaporanKeuanganController extends Controller
             $stream = fopen('php://output', 'w');
             fputcsv($stream, ['Jenis', 'Nomor', 'Tanggal', 'Nominal', 'Keterangan']);
             foreach ($kasMasuk as $item) fputcsv($stream, ['Kas Masuk', $item->nomor_transaksi, $item->tanggal->toDateString(), $item->nominal, $item->keterangan]);
-            foreach ($kasKeluar as $item) fputcsv($stream, ['Kas Keluar', $item->nomor_transaksi, $item->tanggal->toDateString(), $item->nominal, $item->keterangan]);
+            foreach ($kasKeluar as $item) fputcsv($stream, [$item->jenis_pengeluaran_label, $item->nomor_transaksi, $item->tanggal->toDateString(), $item->nominal, $item->keterangan]);
             fclose($stream);
         };
         return response()->streamDownload($callback, $namaFile, $headers);

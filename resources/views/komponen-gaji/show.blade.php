@@ -1,4 +1,4 @@
 @extends('layouts.app') @section('title','Detail Komponen Gaji') @section('content')
-<div class="page-title"><h1>Detail Komponen Gaji</h1><a class="btn btn-secondary" href="{{ route('komponen-gaji.index') }}">Kembali</a></div>
+<div class="page-title"><h1>Detail Komponen Gaji</h1><a class="btn btn-secondary" href="{{ route('penggajian.index') }}">Kembali</a></div>
 <div class="card card-pad"><table><tbody><tr><th>Pegawai</th><td>{{ $komponen->pegawai->nama }}</td></tr><tr><th>Gaji Pokok</th><td>Rp {{ number_format($komponen->gaji_pokok,0,',','.') }}</td></tr><tr><th>Tunjangan Transportasi</th><td>Rp {{ number_format($komponen->tunjangan_transportasi,0,',','.') }}</td></tr><tr><th>Tunjangan BPJS</th><td>Rp {{ number_format($komponen->tunjangan_bpjs,0,',','.') }}</td></tr><tr><th>Tunjangan Lainnya</th><td>Rp {{ number_format($komponen->tunjangan_lain,0,',','.') }}</td></tr><tr><th>Total Tunjangan</th><td>Rp {{ number_format($komponen->tunjangan,0,',','.') }}</td></tr></tbody></table></div>
 @endsection

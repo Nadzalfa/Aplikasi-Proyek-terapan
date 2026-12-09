@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\Akun;
 use App\Models\DetailPenggajian;
 use App\Models\KasKeluar;
-use App\Models\KasMasuk;
 use App\Models\PeriodePenggajian;
 use App\Models\SlipGaji;
 use Illuminate\Support\Facades\DB;
@@ -15,13 +14,13 @@ class PembayaranPenggajianService
 {
     public function __construct(
         private PencatatanJurnalService $jurnal,
-        private LogAktivitasService $log
+        private LogAktivitasService $log,
+        private SaldoKasService $saldoKas
     ) {}
 
     public function hitungSaldoKas(): float
     {
-        return (float) KasMasuk::whereNull('dibatalkan_pada')->sum('nominal')
-            - (float) KasKeluar::sum('nominal');
+        return $this->saldoKas->tersedia();
     }
 
     public function bayar(DetailPenggajian $detail): DetailPenggajian
@@ -50,6 +49,7 @@ class PembayaranPenggajianService
                 'nomor_transaksi' => 'KK-' . now()->format('YmdHis') . '-' . random_int(100, 999) . '-' . str_pad((string) $detail->id, 5, '0', STR_PAD_LEFT),
                 'periode_penggajian_id' => $periode->id,
                 'detail_penggajian_id' => $detail->id,
+                'jenis_pengeluaran' => 'Biaya Penggajian',
                 'tanggal' => now()->toDateString(),
                 'nominal' => $detail->total_gaji,
                 'keterangan' => 'Pembayaran gaji ' . $detail->pegawai->nama . ' periode ' . $periode->bulan . '/' . $periode->tahun,

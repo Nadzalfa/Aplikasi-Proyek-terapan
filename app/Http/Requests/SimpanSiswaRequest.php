@@ -23,22 +23,22 @@ class SimpanSiswaRequest extends FormRequest
      */
     public function rules(): array
     {
-        $kelasTersedia = match ($this->input('jenjang')) {
-            'TK' => ['A', 'B'],
+        $kelasByJenjang = [
+            'TK' => ['TK A', 'TK B'],
             'SD' => ['1', '2', '3', '4', '5', '6'],
-            'SMP', 'SMA' => ['1', '2', '3'],
-            default => [],
-        };
+            'SMP' => ['1', '2', '3'],
+            'SMA' => ['1', '2', '3'],
+        ];
 
         return [
             'nis' => ['required', 'string', 'max:30', 'unique:siswa,nis,' . $this->route('siswa')?->id],
             'nama' => ['required', 'string', 'max:255'],
-            'jenjang' => ['required', 'in:TK,SD,SMP,SMA'],
-            'kelas' => ['required', 'string', Rule::in($kelasTersedia)],
+            'jenjang' => ['required', 'string', Rule::in(array_keys($kelasByJenjang))],
+            'kelas' => ['required', 'string', Rule::in($kelasByJenjang[$this->input('jenjang')] ?? [])],
             'jenis_kelamin' => ['nullable', 'string', 'max:20'],
             'alamat' => ['nullable', 'string', 'max:255'],
             'nama_wali' => ['nullable', 'string', 'max:255'],
-            'nomor_telepon' => ['nullable', 'string', 'max:30'],
+            'nomor_telepon' => ['nullable', 'string', 'max:15', 'regex:/^[0-9]+$/'],
             'aktif' => ['sometimes', 'boolean'],
         ];
     }

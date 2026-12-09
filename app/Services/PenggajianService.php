@@ -125,43 +125,11 @@ class PenggajianService
 
     public function ajukanDetail(DetailPenggajian $detail): void
     {
-        $this->ajukanBanyak([$detail->id]);
-    }
-
-    public function ajukanBanyak(array $detailIds): int
-    {
-        $detailIds = array_values(array_unique(array_map('intval', $detailIds)));
-        if ($detailIds === []) {
-            throw new InvalidArgumentException('Pilih minimal satu baris penggajian untuk diajukan.');
+        if ($detail->status !== 'Draft') {
+            throw new InvalidArgumentException('Baris penggajian harus berstatus Draft untuk diajukan.');
         }
-
-        return DB::transaction(function () use ($detailIds) {
-            $details = DetailPenggajian::with('pegawai')
-                ->whereIn('id', $detailIds)
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get();
-
-            if ($details->count() !== count($detailIds)) {
-                throw new InvalidArgumentException('Satu atau lebih baris penggajian tidak ditemukan.');
-            }
-
-            if ($details->contains(fn ($detail) => $detail->status !== 'Draft')) {
-                throw new InvalidArgumentException('Semua baris yang dipilih harus berstatus Draft.');
-            }
-
-            foreach ($details as $detail) {
-                $detail->update(['status' => 'Menunggu Persetujuan']);
-                $this->log->catat(
-                    'MENGAJUKAN',
-                    'Penggajian Pegawai',
-                    $detail->id,
-                    'Mengajukan gaji ' . $detail->pegawai->nama . ' untuk persetujuan'
-                );
-            }
-
-            return $details->count();
-        });
+        $detail->update(['status' => 'Menunggu Persetujuan']);
+        $this->log->catat('MENGAJUKAN', 'Penggajian Pegawai', $detail->id, 'Mengajukan gaji ' . $detail->pegawai->nama . ' untuk persetujuan');
     }
 
     private function deteksiAnomali(int $pegawaiId, string $bulan, string $tahun, float $totalGaji): array
@@ -178,16 +146,12 @@ class PenggajianService
         $keteranganAnomali = null;
         if ($periodeSebelumnya) {
             $detailSebelumnya = $periodeSebelumnya->detail()->where('pegawai_id', $pegawaiId)->first();
-            if ($detailSebelumnya) {
-                $totalGajiSen = (int) round($totalGaji * 100);
-                $totalGajiSebelumnyaSen = (int) round((float) $detailSebelumnya->total_gaji * 100);
-                $selisihSen = abs($totalGajiSen - $totalGajiSebelumnyaSen);
-
-                if ($selisihSen > 0) {
+            if ($detailSebelumnya && (float) $detailSebelumnya->total_gaji > 0) {
+                $perubahan = abs($totalGaji - (float) $detailSebelumnya->total_gaji)
+                    / (float) $detailSebelumnya->total_gaji * 100;
+                if ($perubahan > 10) {
                     $anomali = true;
-                    $keteranganAnomali = 'Terdapat selisih nominal Rp '
-                        . number_format($selisihSen / 100, 2, ',', '.')
-                        . ' dibanding periode sebelumnya.';
+                    $keteranganAnomali = 'Perubahan nominal melebihi 10% dibanding periode sebelumnya.';
                 }
             }
         }

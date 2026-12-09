@@ -21,30 +21,33 @@
                     <div class="nav-heading">Master Data</div>
                     <a href="{{ route('siswa.index') }}" class="{{ request()->routeIs('siswa.*') ? 'active' : '' }}">Data Siswa</a>
                     <a href="{{ route('pegawai.index') }}" class="{{ request()->routeIs('pegawai.*') ? 'active' : '' }}">Data Guru</a>
-                    <a href="{{ route('komponen-gaji.index') }}" class="{{ request()->routeIs('komponen-gaji.*') ? 'active' : '' }}">Komponen Gaji</a>
                     <a href="{{ route('sumber-dana.index') }}" class="{{ request()->routeIs('sumber-dana.*') ? 'active' : '' }}">Sumber Dana</a>
                     <a href="{{ route('akun.index') }}" class="{{ request()->routeIs('akun.*') ? 'active' : '' }}">Daftar Akun (COA)</a>
-                    <div class="nav-heading">Transaksi</div>
+                    <div class="nav-heading">Penerimaan</div>
+                    <a href="{{ route('data-spp.index') }}" class="{{ request()->routeIs('data-spp.*') || (request()->routeIs('kas-masuk.create') && request('jenis_sumber') === 'SPP') ? 'active' : '' }}">Pembayaran SPP</a>
                     <a href="{{ route('kas-masuk.index') }}" class="{{ request()->routeIs('kas-masuk.*') ? 'active' : '' }}">Kas Masuk</a>
-                    <a href="{{ route('pembayaran-spp.index') }}" class="{{ request()->routeIs('pembayaran-spp.*') ? 'active' : '' }}">Pembayaran SPP</a>
-                    <a href="{{ route('penggajian.index') }}" class="{{ request()->routeIs('penggajian.*') ? 'active' : '' }}">Penggajian</a>
-                    <a href="{{ route('pembayaran-penggajian.index') }}" class="{{ request()->routeIs('pembayaran-penggajian.*') ? 'active' : '' }}">Pembayaran Gaji</a>
+                    <div class="nav-heading">Pengeluaran</div>
+                    <a href="{{ route('penggajian.index') }}" class="{{ request()->routeIs('penggajian.*') || request()->routeIs('komponen-gaji.*') ? 'active' : '' }}">Penggajian</a>
+                    <a href="{{ route('pembayaran-penggajian.index') }}" class="{{ request()->routeIs('pembayaran-penggajian.*') ? 'active' : '' }}">Biaya Penggajian</a>
                     <a href="{{ route('kas-keluar.index') }}" class="{{ request()->routeIs('kas-keluar.*') ? 'active' : '' }}">Kas Keluar</a>
+                    <div class="nav-heading">Laporan</div>
                     <a href="{{ route('jurnal.index') }}" class="{{ request()->routeIs('jurnal.*') ? 'active' : '' }}">Jurnal Umum</a>
                     <a href="{{ route('buku-besar.index') }}" class="{{ request()->routeIs('buku-besar.*') ? 'active' : '' }}">Buku Besar</a>
                     <a href="{{ route('laporan-keuangan.index') }}" class="{{ request()->routeIs('laporan-keuangan.*') ? 'active' : '' }}">Laporan Keuangan</a>
-                    <a href="{{ route('log-aktivitas.index') }}" class="{{ request()->routeIs('log-aktivitas.*') ? 'active' : '' }}">Log Aktivitas</a>
                 @endrole
                 @role('Pimpinan')
                     <div class="nav-heading">Master Data</div>
                     <a href="{{ route('siswa.index') }}" class="{{ request()->routeIs('siswa.*') ? 'active' : '' }}">Data Siswa</a>
                     <a href="{{ route('pegawai.index') }}" class="{{ request()->routeIs('pegawai.*') ? 'active' : '' }}">Data Guru</a>
                     <a href="{{ route('sumber-dana.index') }}" class="{{ request()->routeIs('sumber-dana.*') ? 'active' : '' }}">Sumber Dana</a>
-                    <div class="nav-heading">Transaksi</div>
-                    <a href="{{ route('persetujuan-penggajian.index') }}" class="{{ request()->routeIs('persetujuan-penggajian.*') ? 'active' : '' }}">Persetujuan Penggajian</a>
+                    <div class="nav-heading">Penerimaan</div>
+                    <a href="{{ route('data-spp.index') }}" class="{{ request()->routeIs('data-spp.*') ? 'active' : '' }}">Pembayaran SPP</a>
                     <a href="{{ route('kas-masuk.index') }}" class="{{ request()->routeIs('kas-masuk.*') ? 'active' : '' }}">Riwayat Kas Masuk</a>
-                    <a href="{{ route('pembayaran-spp.index') }}" class="{{ request()->routeIs('pembayaran-spp.*') ? 'active' : '' }}">Riwayat Pembayaran SPP</a>
+                    <div class="nav-heading">Pengeluaran</div>
+                    <a href="{{ route('persetujuan-penggajian.index') }}" class="{{ request()->routeIs('persetujuan-penggajian.*') ? 'active' : '' }}">Persetujuan Penggajian</a>
+                    <a href="{{ route('kas-keluar.index', ['jenis_pengeluaran' => 'Biaya Penggajian']) }}">Biaya Penggajian</a>
                     <a href="{{ route('kas-keluar.index') }}" class="{{ request()->routeIs('kas-keluar.*') ? 'active' : '' }}">Riwayat Kas Keluar</a>
+                    <div class="nav-heading">Laporan</div>
                     <a href="{{ route('jurnal.index') }}" class="{{ request()->routeIs('jurnal.*') ? 'active' : '' }}">Jurnal Umum</a>
                     <a href="{{ route('buku-besar.index') }}" class="{{ request()->routeIs('buku-besar.*') ? 'active' : '' }}">Buku Besar</a>
                     <a href="{{ route('laporan-keuangan.index') }}" class="{{ request()->routeIs('laporan-keuangan.*') ? 'active' : '' }}">Laporan Keuangan</a>

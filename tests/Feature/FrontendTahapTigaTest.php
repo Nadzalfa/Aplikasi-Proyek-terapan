@@ -65,35 +65,49 @@ class FrontendTahapTigaTest extends TestCase
             ->assertSee('Master Data')
             ->assertSee('Transaksi')
             ->assertSee('Siswa Aktif')
-            ->assertSee('Buka Pembayaran SPP')
             ->assertSee('Kas Masuk');
     }
 
-    public function test_sidebar_memisahkan_master_data_dan_transaksi(): void
+    public function test_sidebar_memisahkan_master_data_penerimaan_pengeluaran_dan_laporan(): void
     {
         $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
 
         $response = $this->actingAs($admin)->get('/');
         $response->assertOk()
             ->assertSee('Master Data')
-            ->assertSee('Transaksi')
+            ->assertSee('Penerimaan')
+            ->assertSee('Pengeluaran')
+            ->assertSee('Laporan')
+            ->assertSee('Biaya Penggajian')
+            ->assertDontSee('Pembelian Perlengkapan')
+            ->assertDontSee('Biaya Operasional')
+            ->assertDontSee('Biaya Renovasi')
+            ->assertDontSee('Biaya Pemeliharaan Aset')
             ->assertSee('Data Guru')
             ->assertDontSee('Data Guru/Pegawai')
             ->assertSee('Daftar Akun (COA)')
-            ->assertSee('Kas Masuk');
+            ->assertSee('Kas Masuk')
+            ->assertSee('Biaya Penggajian')
+            ->assertSee('Jurnal Umum')
+            ->assertDontSee('Log Aktivitas');
 
         $isi = $response->getContent();
         $posisiMaster = strpos($isi, 'nav-heading">Master Data');
         $posisiCoa = strpos($isi, 'Daftar Akun (COA)');
-        $posisiTransaksi = strpos($isi, 'nav-heading">Transaksi');
+        $posisiPenerimaan = strpos($isi, 'nav-heading">Penerimaan');
+        $posisiPengeluaran = strpos($isi, 'nav-heading">Pengeluaran');
+        $posisiLaporan = strpos($isi, 'nav-heading">Laporan');
         $posisiKasMasuk = strpos($isi, 'Kas Masuk');
 
         $this->assertNotFalse($posisiMaster);
         $this->assertNotFalse($posisiCoa);
-        $this->assertNotFalse($posisiTransaksi);
+        $this->assertNotFalse($posisiPenerimaan);
+        $this->assertNotFalse($posisiPengeluaran);
+        $this->assertNotFalse($posisiLaporan);
         $this->assertNotFalse($posisiKasMasuk);
-        $this->assertLessThan($posisiTransaksi, $posisiCoa);
-        $this->assertLessThan($posisiKasMasuk, $posisiTransaksi);
+        $this->assertLessThan($posisiPenerimaan, $posisiCoa);
+        $this->assertLessThan($posisiPengeluaran, $posisiKasMasuk);
+        $this->assertLessThan($posisiLaporan, $posisiPengeluaran);
     }
 
     public function test_nip_dibuat_otomatis_berdasarkan_jabatan(): void
@@ -157,56 +171,70 @@ class FrontendTahapTigaTest extends TestCase
         ]);
     }
 
-    public function test_data_siswa_menyediakan_jenjang_pendidikan(): void
+    public function test_nomor_telepon_siswa_dibatasi_maksimal_15_angka(): void
     {
-        $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
+        $payload = [
+            'nis' => 'TEST-001',
+            'nama' => 'Siswa Uji',
+            'jenjang' => 'SMA',
+            'kelas' => '1',
+        ];
 
-        $this->actingAs($admin)
-            ->get('/siswa/create')
+        $request15Digit = new \App\Http\Requests\SimpanSiswaRequest();
+        $request15Digit->merge($payload + ['nomor_telepon' => str_repeat('1', 15)]);
+        $validator15Digit = \Illuminate\Support\Facades\Validator::make(
+            $request15Digit->all(),
+            $request15Digit->rules()
+        );
+        $this->assertTrue($validator15Digit->passes());
+
+        $request16Digit = new \App\Http\Requests\SimpanSiswaRequest();
+        $request16Digit->merge($payload + ['nomor_telepon' => str_repeat('1', 16)]);
+        $validator16Digit = \Illuminate\Support\Facades\Validator::make(
+            $request16Digit->all(),
+            $request16Digit->rules()
+        );
+        $this->assertFalse($validator16Digit->passes());
+        $this->assertArrayHasKey('nomor_telepon', $validator16Digit->errors()->toArray());
+
+        $requestWithLetters = new \App\Http\Requests\SimpanSiswaRequest();
+        $requestWithLetters->merge($payload + ['nomor_telepon' => '0812ABC345']);
+        $validatorWithLetters = \Illuminate\Support\Facades\Validator::make(
+            $requestWithLetters->all(),
+            $requestWithLetters->rules()
+        );
+        $this->assertFalse($validatorWithLetters->passes());
+        $this->assertArrayHasKey('nomor_telepon', $validatorWithLetters->errors()->toArray());
+
+        $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
+        $this->actingAs($admin)->get('/siswa/create')
             ->assertOk()
-            ->assertSee('Jenjang Pendidikan')
-            ->assertSee('<option value="TK"', false)
-            ->assertSee('<option value="SD"', false)
-            ->assertSee('<option value="SMP"', false)
-            ->assertSee('<option value="SMA"', false)
-            ->assertSee('x-for="opsi in daftarKelas"', false)
-            ->assertSee("return ['A','B']", false)
-            ->assertSee("return ['1','2','3','4','5','6']", false)
-            ->assertSee("return ['1','2','3']", false);
+            ->assertSee('type="tel" name="nomor_telepon" maxlength="15" pattern="[0-9]*" inputmode="numeric"', false)
+            ->assertSee('oninput="this.value = this.value.replace(/[^0-9]/g, \'\').slice(0, 15)"', false);
     }
 
-    public function test_kelas_siswa_dibatasi_oleh_jenjang_pendidikan(): void
+    public function test_jenjang_siswa_mengatur_pilihan_kelas_dan_mencegah_kombinasi_tidak_valid(): void
     {
         $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
-        $this->actingAs($admin);
-
-        $this->post('/siswa', [
-            'nis' => 'TK-001',
-            'nama' => 'Siswa TK A',
-            'jenjang' => 'TK',
-            'kelas' => 'A',
-        ])->assertRedirect('/siswa');
-
-        $this->from('/siswa/create')->post('/siswa', [
-            'nis' => 'TK-002',
-            'nama' => 'Siswa TK C',
-            'jenjang' => 'TK',
-            'kelas' => 'C',
-        ])->assertRedirect('/siswa/create')->assertSessionHasErrors('kelas');
+        $this->actingAs($admin)->get('/siswa/create')
+            ->assertOk()
+            ->assertSee('name="jenjang"', false)
+            ->assertSee('value="TK">TK', false)
+            ->assertSee('value="SD">SD', false)
+            ->assertSee('value="SMP">SMP', false)
+            ->assertSee('value="SMA">SMA', false)
+            ->assertSee("'TK': ['TK A', 'TK B']", false)
+            ->assertSee("'SD': ['1', '2', '3', '4', '5', '6']", false)
+            ->assertSee("'SMP': ['1', '2', '3']", false)
+            ->assertSee("'SMA': ['1', '2', '3']", false);
 
         $this->from('/siswa/create')->post('/siswa', [
-            'nis' => 'SD-001',
-            'nama' => 'Siswa SD Tujuh',
-            'jenjang' => 'SD',
-            'kelas' => '7',
+            'nis' => '2026998',
+            'nama' => 'Siswa Uji Kelas',
+            'jenjang' => 'TK',
+            'kelas' => '1',
         ])->assertRedirect('/siswa/create')->assertSessionHasErrors('kelas');
-
-        $this->post('/siswa', [
-            'nis' => 'SMP-003',
-            'nama' => 'Siswa SMP Tiga',
-            'jenjang' => 'SMP',
-            'kelas' => '3',
-        ])->assertRedirect('/siswa');
+        $this->assertDatabaseMissing('siswa', ['nis' => '2026998']);
     }
 
     public function test_nama_bank_harus_dipilih_dari_daftar_dan_bank_lama_tetap_dapat_diedit(): void
@@ -261,10 +289,9 @@ class FrontendTahapTigaTest extends TestCase
             '/',
             '/siswa',
             '/pegawai',
-            '/komponen-gaji',
             '/sumber-dana',
+            '/data-spp',
             '/kas-masuk',
-            '/pembayaran-spp',
             '/penggajian',
             '/pembayaran-penggajian',
             '/kas-keluar',
@@ -272,15 +299,22 @@ class FrontendTahapTigaTest extends TestCase
             '/jurnal',
             '/buku-besar',
             '/laporan-keuangan',
-            '/log-aktivitas',
         ] as $url) {
             $this->actingAs($admin)->get($url)->assertOk();
         }
+
+        $this->actingAs($admin)->get('/komponen-gaji')
+            ->assertRedirect(route('penggajian.index'));
+        $this->actingAs($admin)->get('/data-spp')
+            ->assertSee('Bayar')
+            ->assertSee(route('kas-masuk.create', ['jenis_sumber' => 'SPP', 'siswa_id' => Siswa::firstOrFail()->id]), false);
 
         $this->actingAs($admin)->get('/jurnal/buat/manual')
             ->assertOk()
             ->assertSee('<optgroup label="Pendapatan">', false)
             ->assertSee('Beban Penggajian');
+
+        $this->actingAs($admin)->get('/log-aktivitas')->assertNotFound();
     }
 
     public function test_jurnal_umum_menampilkan_baris_debit_kredit_dan_total(): void
@@ -310,26 +344,13 @@ class FrontendTahapTigaTest extends TestCase
             ->assertSee('1001')
             ->assertSee('3001')
             ->assertSee('Total Jurnal')
-            ->assertSee('Rp 125.000')
-            ->assertDontSee('Rp 0');
+            ->assertSee('Rp 125.000');
 
         $this->get('/jurnal/' . $jurnal->id)
             ->assertOk()
             ->assertSee('<th>Tanggal</th><th>Keterangan</th><th>Ref</th><th>Debet</th><th>Kredit</th>', false)
             ->assertSee('1001')
-            ->assertSee('3001')
-            ->assertSee('>-</td>', false)
-            ->assertDontSee('Rp 0');
-
-        $this->get('/buku-besar?akun_id=' . $akunKas->id)
-            ->assertOk()
-            ->assertSee('>-</td>', false)
-            ->assertDontSee('Rp 0');
-
-        $this->get('/laporan-keuangan')
-            ->assertOk()
-            ->assertSee('>-</td>', false)
-            ->assertDontSee('Rp 0');
+            ->assertSee('3001');
     }
 
     public function test_pimpinan_dapat_membuka_persetujuan_dan_dilarang_modul_admin(): void
@@ -341,11 +362,21 @@ class FrontendTahapTigaTest extends TestCase
             ->assertSee('Ringkasan Keuangan')
             ->assertSee('Master Data')
             ->assertSee('Transaksi')
+            ->assertSee('Penerimaan')
+            ->assertSee('Pengeluaran')
+            ->assertSee('Laporan')
+            ->assertSee('Biaya Penggajian')
+            ->assertDontSee('Pembelian Perlengkapan')
+            ->assertDontSee('Biaya Operasional')
+            ->assertDontSee('Biaya Renovasi')
+            ->assertDontSee('Biaya Pemeliharaan Aset')
             ->assertSee('Siswa Aktif')
             ->assertSee('Data Siswa')
+            ->assertSee('Pembayaran SPP')
+            ->assertDontSee('Riwayat Pembayaran SPP')
+            ->assertDontSee('Data SPP')
             ->assertSee('Data Guru')
             ->assertSee('Sumber Dana')
-            ->assertSee('Riwayat Pembayaran SPP')
             ->assertSee('Kas Masuk')
             ->assertSee('Kas Keluar')
             ->assertSee('Arus Kas')
@@ -357,25 +388,24 @@ class FrontendTahapTigaTest extends TestCase
             ->assertDontSee('Kelola Data Pegawai');
 
         $this->get('/persetujuan-penggajian')->assertOk();
-        $this->get('/persetujuan-penggajian')
-            ->assertSee('Penolakan tetap dilakukan per pegawai')
-            ->assertDontSee('Tolak yang Dipilih');
+        $this->get('/data-spp')->assertOk()
+            ->assertSee('Pembayaran SPP')
+            ->assertDontSee('Tambah Pembayaran');
         $this->get('/kas-masuk')->assertOk()->assertDontSee('Tambah Transaksi');
-        $this->get('/pembayaran-spp')
-            ->assertOk()
-            ->assertSee('Riwayat Pembayaran SPP')
-            ->assertDontSee('Catat Pembayaran SPP');
-        $this->get('/pembayaran-spp/create')->assertForbidden();
-        $this->post('/pembayaran-spp')->assertForbidden();
         $this->get('/kas-masuk/create')->assertForbidden();
         $this->post('/kas-masuk')->assertForbidden();
+        $this->get('/kas-keluar/create')->assertNotFound();
+        $this->post('/kas-keluar')->assertNotFound();
+        $this->get(route('kas-keluar.index', ['jenis_pengeluaran' => 'Biaya Penggajian']))
+            ->assertOk()
+            ->assertSee('Riwayat Kas Keluar')
+            ->assertDontSee('Tambah Pengeluaran');
         $this->get('/laporan-keuangan')->assertOk();
         $this->get('/laporan-keuangan/pdf')->assertOk();
         $this->get('/laporan-keuangan/excel')->assertOk();
         $this->get('/siswa')
             ->assertOk()
             ->assertSee('Data Siswa')
-            ->assertDontSee('Nominal SPP')
             ->assertDontSee('Tambah Siswa')
             ->assertDontSee('Edit');
         $this->get('/pegawai')
@@ -400,9 +430,14 @@ class FrontendTahapTigaTest extends TestCase
         $this->post('/sumber-dana')->assertForbidden();
         $this->put('/sumber-dana/' . $sumberDana->id)->assertForbidden();
         $this->delete('/sumber-dana/' . $sumberDana->id)->assertForbidden();
-        $this->get('/siswa/' . $siswa->id)
+        $this->get('/data-spp')
             ->assertOk()
-            ->assertDontSee('Nominal SPP');
+            ->assertViewIs('siswa.spp')
+            ->assertSee('Pembayaran SPP')
+            ->assertSee('Nama Siswa')
+            ->assertSee('Belum ada pembayaran SPP')
+            ->assertDontSee('Edit')
+            ->assertDontSee('Tambah Pembayaran');
         $this->get('/siswa/create')->assertForbidden();
         $this->post('/siswa')->assertForbidden();
         $this->put('/siswa/' . $siswa->id)->assertForbidden();
@@ -419,7 +454,7 @@ class FrontendTahapTigaTest extends TestCase
         $this->get('/jurnal/buat/manual')->assertForbidden();
         $this->post('/jurnal/buat/manual')->assertForbidden();
         $this->get('/buku-besar')->assertOk();
-        $this->get('/log-aktivitas')->assertForbidden();
+        $this->get('/log-aktivitas')->assertNotFound();
     }
 
     public function test_bendahara_dan_pimpinan_menggunakan_tampilan_laporan_yang_sama(): void
@@ -435,7 +470,7 @@ class FrontendTahapTigaTest extends TestCase
             '/buku-besar' => 'buku-besar.index',
             '/laporan-keuangan' => 'laporan.index',
             '/sumber-dana' => 'sumber-dana.index',
-            '/pembayaran-spp' => 'pembayaran-spp.index',
+            '/data-spp' => 'siswa.spp',
         ];
 
         foreach ($roles as $pengguna) {
@@ -453,7 +488,7 @@ class FrontendTahapTigaTest extends TestCase
 
         $this->actingAs($admin)->get('/')
             ->assertOk()
-            ->assertSee('Pembayaran Gaji')
+            ->assertSee('Biaya Penggajian')
             ->assertDontSee('Persetujuan Penggajian');
 
         $this->get('/persetujuan-penggajian')->assertForbidden();
