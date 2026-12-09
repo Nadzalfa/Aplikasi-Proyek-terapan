@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Akun;
 use App\Models\DetailJurnal;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 class BukuBesarController extends Controller
 {
@@ -18,9 +19,23 @@ class BukuBesarController extends Controller
         $akun = Akun::where('aktif', true)->orderBy('kode')->get();
         $akunDipilih = isset($data['akun_id']) ? Akun::find($data['akun_id']) : null;
         $baris = collect();
+        $periodeLaporan = 'SEMUA PERIODE';
+
+        $formatBulan = fn (string $tanggal) => strtoupper(Carbon::parse($tanggal)->locale('id')->translatedFormat('F Y'));
+        if (isset($data['dari'], $data['sampai'])) {
+            $tanggalDari = Carbon::parse($data['dari']);
+            $tanggalSampai = Carbon::parse($data['sampai']);
+            $periodeLaporan = $tanggalDari->format('Y-m') === $tanggalSampai->format('Y-m')
+                ? 'PERIODE ' . $formatBulan($data['dari'])
+                : 'PERIODE ' . $formatBulan($data['dari']) . ' - ' . $formatBulan($data['sampai']);
+        } elseif (isset($data['dari'])) {
+            $periodeLaporan = 'MULAI ' . $formatBulan($data['dari']);
+        } elseif (isset($data['sampai'])) {
+            $periodeLaporan = 'SAMPAI ' . $formatBulan($data['sampai']);
+        }
 
         if ($akunDipilih) {
-            $baris = DetailJurnal::with('jurnal')
+            $baris = DetailJurnal::with('jurnal.detail.akun')
                 ->where('akun_id', $akunDipilih->id)
                 ->whereHas('jurnal', function ($q) use ($data) {
                     $q->where('status', 'Diposting')
@@ -36,9 +51,30 @@ class BukuBesarController extends Controller
             $perubahan = (float) $item->debit - (float) $item->kredit;
             $saldo += $akunDipilih->posisi_normal === 'debit' ? $perubahan : -$perubahan;
             $item->setAttribute('saldo_berjalan', $saldo);
+            $item->setAttribute(
+                'saldo_debit',
+                $akunDipilih->posisi_normal === 'debit' ? max($saldo, 0) : max(-$saldo, 0)
+            );
+            $item->setAttribute(
+                'saldo_kredit',
+                $akunDipilih->posisi_normal === 'kredit' ? max($saldo, 0) : max(-$saldo, 0)
+            );
+
+            $keterangan = $item->jurnal->detail
+                ->where('akun_id', '!=', $akunDipilih->id)
+                ->map(fn ($barisJurnal) => $barisJurnal->akun?->nama)
+                ->filter()
+                ->implode(', ');
+            $item->setAttribute('keterangan_buku_besar', $keterangan ?: $item->jurnal->keterangan);
+
             return $item;
         });
 
-        return view('buku-besar.index', ['akun' => $akun, 'akunDipilih' => $akunDipilih, 'baris' => $barisSaldo]);
+        return view('buku-besar.index', [
+            'akun' => $akun,
+            'akunDipilih' => $akunDipilih,
+            'baris' => $barisSaldo,
+            'periodeLaporan' => $periodeLaporan,
+        ]);
     }
 }

@@ -5,6 +5,7 @@ use App\Http\Controllers\AutentikasiPenggunaController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\SiswaController;
 use App\Http\Controllers\PegawaiController;
+use App\Http\Controllers\ImporDataController;
 use App\Http\Controllers\KomponenGajiController;
 use App\Http\Controllers\KasMasukController;
 use App\Http\Controllers\PenggajianController;
@@ -27,6 +28,10 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('role:Admin Keuangan')->group(function () {
         Route::get('kas-masuk/spp-info/{siswa}', [SiswaController::class, 'sppInfo'])->name('kas-masuk.spp-info');
+        Route::get('siswa/template-import', [ImporDataController::class, 'templateSiswa'])->name('siswa.template');
+        Route::post('siswa/import', [ImporDataController::class, 'siswa'])->name('siswa.import');
+        Route::get('pegawai/template-import', [ImporDataController::class, 'templatePegawai'])->name('pegawai.template');
+        Route::post('pegawai/import', [ImporDataController::class, 'pegawai'])->name('pegawai.import');
         Route::resource('siswa', SiswaController::class)->except(['index', 'show']);
         Route::resource('pegawai', PegawaiController::class)->except(['index', 'show']);
         Route::resource('komponen-gaji', KomponenGajiController::class);
@@ -65,6 +70,7 @@ Route::middleware('auth')->group(function () {
         Route::get('kas-keluar/{kas_keluar}/bukti', [KasKeluarController::class, 'downloadBukti'])->name('kas-keluar.bukti');
         Route::get('kas-keluar/{kas_keluar}', [KasKeluarController::class, 'show'])->name('kas-keluar.show');
         Route::get('jurnal', [JurnalUmumController::class, 'index'])->name('jurnal.index');
+        Route::get('jurnal/pdf', [JurnalUmumController::class, 'cetakPdf'])->name('jurnal.pdf');
         Route::get('jurnal/{jurnal}', [JurnalUmumController::class, 'show'])->name('jurnal.show');
         Route::get('buku-besar', [BukuBesarController::class, 'index'])->name('buku-besar.index');
         Route::get('laporan-keuangan', [LaporanKeuanganController::class, 'index'])->name('laporan-keuangan.index');

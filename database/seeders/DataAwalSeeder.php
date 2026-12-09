@@ -5,10 +5,13 @@ namespace Database\Seeders;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use App\Models\Akun;
+use App\Models\KasMasuk;
 use App\Models\KomponenGaji;
 use App\Models\Pegawai;
 use App\Models\Siswa;
 use App\Models\SumberDana;
+use App\Models\User;
+use App\Services\KasMasukService;
 
 class DataAwalSeeder extends Seeder
 {
@@ -30,14 +33,34 @@ class DataAwalSeeder extends Seeder
             Akun::updateOrCreate(['kode' => $data['kode']], $data);
         }
 
-        SumberDana::updateOrCreate(
+        $sumberDanaBos = SumberDana::updateOrCreate(
             ['jenis' => 'Dana BOS', 'nama' => 'Dana BOS'],
             ['keterangan' => 'Sumber dana bantuan operasional sekolah', 'tanggal' => now()->toDateString(), 'nominal' => 50000000, 'aktif' => true]
         );
-        SumberDana::updateOrCreate(
+        $sumberDanaDonatur = SumberDana::updateOrCreate(
             ['jenis' => 'Donatur', 'nama' => 'Donatur Umum'],
             ['keterangan' => 'Sumber dana donatur umum', 'tanggal' => now()->toDateString(), 'nominal' => 50000000, 'aktif' => true]
         );
+
+        $penggunaId = User::where('email', 'bendahara@slbminibakti.sch.id')->value('id');
+        if ($penggunaId === null) {
+            throw new \RuntimeException('Akun pengguna harus disemai sebelum DataAwalSeeder.');
+        }
+
+        $kasMasukService = app(KasMasukService::class);
+        foreach ([$sumberDanaBos, $sumberDanaDonatur] as $sumberDana) {
+            if (KasMasuk::where('sumber_dana_id', $sumberDana->id)->exists()) {
+                continue;
+            }
+
+            $kasMasukService->simpan([
+                'jenis_sumber' => $sumberDana->jenis,
+                'sumber_dana_id' => $sumberDana->id,
+                'tanggal' => $sumberDana->tanggal->toDateString(),
+                'nominal' => $sumberDana->nominal,
+                'keterangan' => 'Kas masuk otomatis dari master sumber dana ' . $sumberDana->nama,
+            ], (int) $penggunaId);
+        }
 
         Siswa::updateOrCreate(
             ['nis' => '2026001'],

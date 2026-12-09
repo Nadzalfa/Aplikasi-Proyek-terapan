@@ -17,11 +17,16 @@ class KasMasukService
         private LogAktivitasService $log
     ) {}
 
-    public function simpan(array $data): KasMasuk
+    public function simpan(array $data, ?int $penggunaId = null): KasMasuk
     {
         if ((float) $data['nominal'] <= 0) {
             throw new InvalidArgumentException('Nominal kas masuk harus lebih besar dari nol.');
         }
+        $penggunaId ??= auth()->id();
+        if ($penggunaId === null) {
+            throw new InvalidArgumentException('Pengguna pencatat kas masuk wajib tersedia.');
+        }
+
         $sumberDana = null;
         if ($data['jenis_sumber'] !== 'SPP') {
             $sumberDana = SumberDana::findOrFail($data['sumber_dana_id']);
@@ -33,7 +38,7 @@ class KasMasukService
             }
         }
 
-        return DB::transaction(function () use ($data, $sumberDana) {
+        return DB::transaction(function () use ($data, $sumberDana, $penggunaId) {
             $kas = Akun::where('kode', '1001')->lockForUpdate()->firstOrFail();
             $siswa = null;
 
@@ -83,7 +88,7 @@ class KasMasukService
                 'tanggal' => $data['tanggal'],
                 'nominal' => $data['nominal'],
                 'keterangan' => $data['keterangan'] ?? null,
-                'dibuat_oleh' => auth()->id(),
+                'dibuat_oleh' => $penggunaId,
             ]);
 
             $kodePendapatan = match ($data['jenis_sumber']) {
@@ -101,9 +106,9 @@ class KasMasukService
                     ['akun_id' => $kas->id, 'debit' => $data['nominal'], 'kredit' => 0],
                     ['akun_id' => $pendapatan->id, 'debit' => 0, 'kredit' => $data['nominal']],
                 ],
-                auth()->id()
+                $penggunaId
             );
-            $this->log->catat('MENAMBAH', 'Kas Masuk', $kasMasuk->id, 'Mencatat kas masuk ' . $kasMasuk->nomor_transaksi);
+            $this->log->catat('MENAMBAH', 'Kas Masuk', $kasMasuk->id, 'Mencatat kas masuk ' . $kasMasuk->nomor_transaksi, $penggunaId);
             return $kasMasuk;
         });
     }

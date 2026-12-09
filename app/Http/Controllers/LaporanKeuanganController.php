@@ -9,6 +9,7 @@ use App\Models\KasMasuk;
 use App\Models\PeriodePenggajian;
 use Illuminate\Http\Request;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Support\Carbon;
 
 class LaporanKeuanganController extends Controller
 {
@@ -16,7 +17,31 @@ class LaporanKeuanganController extends Controller
     {
         $dari = $request->input('dari', now()->startOfMonth()->toDateString());
         $sampai = $request->input('sampai', now()->endOfMonth()->toDateString());
+        $dataLaporan = $this->dataPeriode($dari, $sampai);
 
+        return view('laporan.index', [
+            'dari' => $dari,
+            'sampai' => $sampai,
+            ...$dataLaporan,
+            'penggajian' => PeriodePenggajian::withCount('detail')->with('kasKeluar')->latest()->limit(12)->get(),
+        ]);
+    }
+
+    public function cetakPdf(Request $request)
+    {
+        $dari = $request->input('dari', now()->startOfMonth()->toDateString());
+        $sampai = $request->input('sampai', now()->endOfMonth()->toDateString());
+        $dataLaporan = $this->dataPeriode($dari, $sampai);
+        $pdf = Pdf::loadView('laporan.pdf', [
+            'dari' => $dari,
+            'sampai' => $sampai,
+            ...$dataLaporan,
+        ]);
+        return $pdf->download('laporan-keuangan-' . $dari . '-' . $sampai . '.pdf');
+    }
+
+    private function dataPeriode(string $dari, string $sampai): array
+    {
         $saldoPerAkun = Akun::with(['detailJurnal' => function ($q) use ($dari, $sampai) {
             $q->whereHas('jurnal', function ($j) use ($dari, $sampai) {
                 $j->where('status', 'Diposting')
@@ -34,26 +59,30 @@ class LaporanKeuanganController extends Controller
 
         $kasMasuk = (float) KasMasuk::whereNull('dibatalkan_pada')->whereBetween('tanggal', [$dari, $sampai])->sum('nominal');
         $kasKeluar = (float) KasKeluar::whereBetween('tanggal', [$dari, $sampai])->sum('nominal');
+        $kelompokAkun = [
+            'ASET' => $saldoPerAkun->where('jenis', 'aset')->values(),
+            'LIABILITAS' => $saldoPerAkun->where('jenis', 'kewajiban')->values(),
+            'ASET NETO' => $saldoPerAkun->where('jenis', 'ekuitas')->values(),
+            'PENDAPATAN' => $saldoPerAkun->where('jenis', 'pendapatan')->values(),
+            'BEBAN' => $saldoPerAkun->where('jenis', 'beban')->values(),
+        ];
 
-        return view('laporan.index', [
-            'dari' => $dari,
-            'sampai' => $sampai,
+        $mulai = Carbon::parse($dari)->locale('id');
+        $akhir = Carbon::parse($sampai)->locale('id');
+        $periodeLaporan = $mulai->format('Y-m') === $akhir->format('Y-m')
+            ? 'PERIODE ' . strtoupper($akhir->translatedFormat('F Y'))
+            : 'PERIODE ' . strtoupper($mulai->translatedFormat('j F Y')) . ' - ' . strtoupper($akhir->translatedFormat('j F Y'));
+
+        return [
             'saldoPerAkun' => $saldoPerAkun,
+            'kelompokAkun' => $kelompokAkun,
             'kasMasuk' => $kasMasuk,
             'kasKeluar' => $kasKeluar,
             'saldoKas' => $kasMasuk - $kasKeluar,
-            'penggajian' => PeriodePenggajian::withCount('detail')->with('kasKeluar')->latest()->limit(12)->get(),
-        ]);
-    }
-
-    public function cetakPdf(Request $request)
-    {
-        $dari = $request->input('dari', now()->startOfMonth()->toDateString());
-        $sampai = $request->input('sampai', now()->endOfMonth()->toDateString());
-        $kasMasuk = (float) KasMasuk::whereNull('dibatalkan_pada')->whereBetween('tanggal', [$dari, $sampai])->sum('nominal');
-        $kasKeluar = (float) KasKeluar::whereBetween('tanggal', [$dari, $sampai])->sum('nominal');
-        $pdf = Pdf::loadView('laporan.pdf', compact('dari', 'sampai', 'kasMasuk', 'kasKeluar'));
-        return $pdf->download('laporan-keuangan-' . $dari . '-' . $sampai . '.pdf');
+            'totalDebit' => $saldoPerAkun->sum('debit_periode'),
+            'totalKredit' => $saldoPerAkun->sum('kredit_periode'),
+            'periodeLaporan' => $periodeLaporan,
+        ];
     }
 
     public function cetakExcel(Request $request)

@@ -5,17 +5,80 @@ namespace App\Http\Controllers;
 use App\Models\Akun;
 use App\Models\JurnalUmum;
 use App\Services\PencatatanJurnalService;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 class JurnalUmumController extends Controller
 {
     public function index(Request $request)
     {
-        $jurnal = JurnalUmum::with('detail.akun')
-            ->when($request->filled('dari'), fn ($q) => $q->whereDate('tanggal', '>=', $request->dari))
-            ->when($request->filled('sampai'), fn ($q) => $q->whereDate('tanggal', '<=', $request->sampai))
-            ->latest('tanggal')->paginate(20)->withQueryString();
-        return view('jurnal.index', compact('jurnal'));
+        $filter = $this->validasiFilterTanggal($request);
+        $jurnal = $this->jurnalQuery($filter)->paginate(20)->withQueryString();
+
+        $detailPadaHalaman = $jurnal->getCollection()->flatMap(fn ($item) => $item->detail);
+
+        return view('jurnal.index', [
+            'jurnal' => $jurnal,
+            'periodeLaporan' => $this->formatPeriode($filter),
+            'totalDebit' => $detailPadaHalaman->sum('debit'),
+            'totalKredit' => $detailPadaHalaman->sum('kredit'),
+        ]);
+    }
+
+    public function cetakPdf(Request $request)
+    {
+        $filter = $this->validasiFilterTanggal($request);
+        $jurnal = $this->jurnalQuery($filter)->get();
+        $detail = $jurnal->flatMap(fn ($item) => $item->detail);
+        $dari = $filter['dari'] ?? 'awal';
+        $sampai = $filter['sampai'] ?? 'terbaru';
+
+        return Pdf::loadView('jurnal.pdf', [
+            'jurnal' => $jurnal,
+            'periodeLaporan' => $this->formatPeriode($filter),
+            'totalDebit' => $detail->sum('debit'),
+            'totalKredit' => $detail->sum('kredit'),
+        ])->setPaper('a4', 'portrait')
+            ->download('jurnal-umum-' . $dari . '-' . $sampai . '.pdf');
+    }
+
+    private function validasiFilterTanggal(Request $request): array
+    {
+        return $request->validate([
+            'dari' => ['nullable', 'date'],
+            'sampai' => ['nullable', 'date'],
+        ]);
+    }
+
+    private function jurnalQuery(array $filter): Builder
+    {
+        return JurnalUmum::with('detail.akun')
+            ->when(isset($filter['dari']), fn ($query) => $query->whereDate('tanggal', '>=', $filter['dari']))
+            ->when(isset($filter['sampai']), fn ($query) => $query->whereDate('tanggal', '<=', $filter['sampai']))
+            ->orderBy('tanggal')
+            ->orderBy('id');
+    }
+
+    private function formatPeriode(array $filter): string
+    {
+        $formatTanggal = fn (string $tanggal) => Carbon::parse($tanggal)->locale('id')->translatedFormat('j F Y');
+        if (isset($filter['dari'], $filter['sampai'])) {
+            $tanggalDari = $formatTanggal($filter['dari']);
+            $tanggalSampai = $formatTanggal($filter['sampai']);
+            return $tanggalDari === $tanggalSampai
+                ? 'Periode ' . $tanggalDari
+                : 'Periode ' . $tanggalDari . ' s.d. ' . $tanggalSampai;
+        }
+        if (isset($filter['dari'])) {
+            return 'Mulai ' . $formatTanggal($filter['dari']);
+        }
+        if (isset($filter['sampai'])) {
+            return 'Sampai ' . $formatTanggal($filter['sampai']);
+        }
+
+        return 'Semua Periode';
     }
     public function create()
     {

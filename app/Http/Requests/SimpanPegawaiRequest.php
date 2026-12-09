@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Services\NomorIndukPegawaiService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -42,7 +43,7 @@ class SimpanPegawaiRequest extends FormRequest
 
         return [
             'nama' => ['required', 'string', 'max:255'],
-            'jabatan' => ['required', 'in:Guru,Staf,Kepala Sekolah'],
+            'jabatan' => ['required', Rule::in(array_keys(NomorIndukPegawaiService::PREFIX_NIP))],
             'nomor_rekening' => ['nullable', 'string', 'max:50'],
             'nama_bank' => ['nullable', 'string', 'max:50', Rule::in($bankDiizinkan)],
             'aktif' => ['sometimes', 'boolean'],

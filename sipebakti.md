@@ -59,6 +59,7 @@ Aplikasi ini adalah sistem informasi berbasis web yang dirancang khusus untuk me
 ## 5. Kebutuhan Fungsional (Functional Requirements)
 
 * Data Siswa menyimpan jenjang pendidikan **TK**, **SD**, **SMP**, atau **SMA**. Pilihan kelas menyesuaikan jenjang: **TK A/TK B**, **SD 1-6**, dan **SMP/SMA 1-3**; kombinasi jenjang dan kelas divalidasi saat penyimpanan.
+* Admin Keuangan dapat mengimpor Data Siswa dan Data Guru/Pegawai dari file Excel `.xlsx` atau `.xls` melalui template yang disediakan di halaman masing-masing. Impor memvalidasi setiap baris dan membatalkan seluruh file jika ada data tidak valid atau NIS siswa duplikat; NIP Guru/Pegawai dibuat otomatis.
 
 ### 5.1. Modul Master Data Pegawai & Komponen Gaji
 * Menyimpan informasi dasar pegawai (ID/NIP, Nama Lengkap, Jabatan, Status Aktif, Nomor Rekening).
@@ -97,7 +98,8 @@ Aplikasi ini adalah sistem informasi berbasis web yang dirancang khusus untuk me
 * **Perbaikan Penggajian Ditolak:** Bendahara dapat memperbaiki gaji pokok dan rincian tunjangan pada baris yang ditolak. Sistem menghitung ulang total gaji dan total periode, menghapus metadata penolakan sebelumnya, lalu mengirim baris tersebut kembali ke antrean persetujuan Kepala Sekolah.
 * Jurnal pembayaran gaji otomatis menggunakan akun **Beban Penggajian** sebagai debit dan akun **Kas** sebagai kredit, keduanya diambil dari COA.
 * Form jurnal manual mengambil akun aktif dari COA dan mengelompokkannya menurut jenis akun, termasuk Pendapatan dan Beban.
-* Tabel Jurnal Umum memakai kolom **Tanggal**, **Keterangan**, **Ref** (kode akun), **Debet**, dan **Kredit**. Setiap baris menampilkan akun, uraian, serta jumlah pada sisi debit atau kredit, dengan total seimbang per jurnal.
+* Jurnal Umum memakai format laporan dengan nama **SIPEBAKTI**, periode filter, dan nomor halaman. Kolomnya adalah **Tgl**, **Perkiraan**, **Ref.**, **Debet**, dan **Kredit**; entri diurutkan kronologis, akun kredit ditampilkan menjorok, dan jumlah debit/kredit ditampilkan di bagian bawah halaman. Tombol **Unduh PDF** mengunduh semua jurnal yang sesuai filter tanggal.
+* Buku Besar menampilkan nama sekolah, nama akun, kode akun, dan periode. Tabel memuat tanggal, keterangan akun lawan, nomor referensi jurnal, debit/kredit transaksi, serta saldo terpisah pada sisi debit atau kredit.
 * **Slip Gaji:** Slip PDF dibuat dan tersedia pada baris pegawai setelah pembayaran individualnya berstatus Dibayarkan. Sebelum pembayaran, rincian penggajian menampilkan petunjuk dan tautan ke halaman Pembayaran Gaji.
 * Isi slip gaji mencakup nomor slip unik, nama pegawai/guru, periode penggajian, gaji pokok, tunjangan transportasi, tunjangan BPJS, tunjangan lainnya, total penghasilan, tanggal pembayaran, dan status pembayaran.
 
@@ -113,10 +115,13 @@ Aplikasi ini adalah sistem informasi berbasis web yang dirancang khusus untuk me
 * **Ringkasan Saldo Real-Time:** Menampilkan informasi total Kas Masuk, total seluruh Kas Keluar, dan Saldo Akhir saat ini:
   $$\text{Saldo Akhir} = \sum \text{Kas Masuk aktif} - \sum \text{Kas Keluar}$$
 * **Laporan Buku Kas:** Laporan mutasi kas masuk dan kas keluar berdasarkan filter periode (bulanan/tahunan) yang dapat diekspor ke format PDF atau Excel.
+* Halaman Laporan Keuangan dan PDF memakai kepala laporan **SLB MINI BAKTI**, periode, ringkasan kas, dan tabel akun yang dikelompokkan menurut jenis: Aset, Liabilitas, Aset Neto, Pendapatan, dan Beban. Nilai debit, kredit, saldo, dan ringkasan periode tetap memakai perhitungan yang sama; CSV tetap mengekspor transaksi.
 
 ### 5.5. Integrasi Antarmodul
 * Alur integrasi penggajian mencakup pencatatan Kas Masuk, generate gaji per pegawai, pengajuan, penolakan dan perbaikan, persetujuan, pembayaran, pembentukan Kas Keluar dan jurnal, pembaruan laporan serta buku besar, dan penerbitan slip PDF.
 * Nilai transaksi harus konsisten pada modul sumber dan turunannya: jurnal debit/kredit seimbang, buku besar memuat transaksi terkait, laporan dan dashboard menghitung saldo dari kas aktif, serta pembayaran satu pegawai tidak mengubah status pegawai lain.
+* Kas masuk Dana BOS, Donatur, dan pembayaran SPP, serta Kas Keluar dari pembayaran gaji, otomatis membuat jurnal. Buku Besar menampilkan baris dari jurnal yang telah diposting pada akun yang dipilih.
+* Data awal Dana BOS dan Donatur pada `DataAwalSeeder` juga dibuat sebagai transaksi Kas Masuk dan jurnal satu kali; menjalankan seeder kembali tidak menggandakan transaksi tersebut.
 * Alur lintas modul divalidasi melalui tes fitur end-to-end yang menggunakan route aplikasi dan memeriksa perubahan status, nominal, jurnal, laporan, dan slip.
 
 ## 6. Kebutuhan Non-Fungsional (Non-Functional Requirements)

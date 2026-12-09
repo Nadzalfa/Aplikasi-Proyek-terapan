@@ -10,6 +10,7 @@ use App\Models\PeriodePenggajian;
 use App\Models\SlipGaji;
 use App\Models\SumberDana;
 use App\Models\User;
+use Database\Seeders\DataAwalSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -180,5 +181,50 @@ class IntegrasiAntarmodulTest extends TestCase
             ->assertViewHas('saldoKas', $saldoDashboard);
 
         $this->assertNotNull($laporan->viewData('saldoPerAkun')->firstWhere('kode', '1001'));
+    }
+
+    public function test_data_awal_bos_dan_donatur_membuat_kas_jurnal_dan_buku_besar(): void
+    {
+        $akunKas = Akun::where('kode', '1001')->firstOrFail();
+        $kepalaSekolah = User::where('email', 'kepala@slbminibakti.sch.id')->firstOrFail();
+
+        foreach ([
+            'Dana BOS' => '4002',
+            'Donatur' => '4003',
+        ] as $jenis => $kodePendapatan) {
+            $sumberDana = SumberDana::where('jenis', $jenis)->firstOrFail();
+            $kasMasuk = KasMasuk::where('sumber_dana_id', $sumberDana->id)->firstOrFail();
+            $akunPendapatan = Akun::where('kode', $kodePendapatan)->firstOrFail();
+            $jurnal = JurnalUmum::where('referensi_tipe', KasMasuk::class)
+                ->where('referensi_id', $kasMasuk->id)
+                ->with('detail')
+                ->firstOrFail();
+
+            $this->assertSame((float) $sumberDana->nominal, (float) $kasMasuk->nominal);
+            $this->assertSame((float) $kasMasuk->nominal, (float) $jurnal->detail->firstWhere('akun_id', $akunKas->id)->debit);
+            $this->assertSame(
+                (float) $kasMasuk->nominal,
+                (float) $jurnal->detail->firstWhere('akun_id', $akunPendapatan->id)->kredit
+            );
+
+            $barisBukuBesar = $this->actingAs($kepalaSekolah)
+                ->get(route('buku-besar.index', ['akun_id' => $akunKas->id]))
+                ->assertOk()
+                ->viewData('baris');
+            $this->assertTrue($barisBukuBesar->contains(
+                fn ($baris) => $baris->jurnal->referensi_tipe === KasMasuk::class
+                    && (int) $baris->jurnal->referensi_id === (int) $kasMasuk->id
+            ));
+        }
+
+        $this->seed(DataAwalSeeder::class);
+        $this->assertSame(
+            1,
+            KasMasuk::where('sumber_dana_id', SumberDana::where('jenis', 'Dana BOS')->value('id'))->count()
+        );
+        $this->assertSame(
+            1,
+            KasMasuk::where('sumber_dana_id', SumberDana::where('jenis', 'Donatur')->value('id'))->count()
+        );
     }
 }

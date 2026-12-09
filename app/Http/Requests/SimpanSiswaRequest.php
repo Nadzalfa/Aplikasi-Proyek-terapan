@@ -8,6 +8,13 @@ use Illuminate\Validation\Rule;
 
 class SimpanSiswaRequest extends FormRequest
 {
+    public const KELAS_BY_JENJANG = [
+        'TK' => ['TK A', 'TK B'],
+        'SD' => ['1', '2', '3', '4', '5', '6'],
+        'SMP' => ['1', '2', '3'],
+        'SMA' => ['1', '2', '3'],
+    ];
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -23,18 +30,11 @@ class SimpanSiswaRequest extends FormRequest
      */
     public function rules(): array
     {
-        $kelasByJenjang = [
-            'TK' => ['TK A', 'TK B'],
-            'SD' => ['1', '2', '3', '4', '5', '6'],
-            'SMP' => ['1', '2', '3'],
-            'SMA' => ['1', '2', '3'],
-        ];
-
         return [
             'nis' => ['required', 'string', 'max:30', 'unique:siswa,nis,' . $this->route('siswa')?->id],
             'nama' => ['required', 'string', 'max:255'],
-            'jenjang' => ['required', 'string', Rule::in(array_keys($kelasByJenjang))],
-            'kelas' => ['required', 'string', Rule::in($kelasByJenjang[$this->input('jenjang')] ?? [])],
+            'jenjang' => ['required', 'string', Rule::in(array_keys(self::KELAS_BY_JENJANG))],
+            'kelas' => ['required', 'string', Rule::in(self::KELAS_BY_JENJANG[$this->input('jenjang')] ?? [])],
             'jenis_kelamin' => ['nullable', 'string', 'max:20'],
             'alamat' => ['nullable', 'string', 'max:255'],
             'nama_wali' => ['nullable', 'string', 'max:255'],

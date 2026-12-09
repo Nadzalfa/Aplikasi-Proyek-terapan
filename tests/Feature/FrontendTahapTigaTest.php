@@ -337,20 +337,44 @@ class FrontendTahapTigaTest extends TestCase
 
         $this->actingAs($admin)->get('/jurnal')
             ->assertOk()
-            ->assertSee('<th>Tanggal</th><th>Keterangan</th><th>Ref</th><th>Debet</th><th>Kredit</th>', false)
+            ->assertSee('Unduh PDF')
+            ->assertSee(route('jurnal.pdf'), false)
+            ->assertDontSee('Tambah Jurnal Manual')
+            ->assertSee('<th>Tgl</th><th>Perkiraan</th><th>Ref.</th><th>Debet</th><th>Kredit</th>', false)
+            ->assertSee('SIPEBAKTI')
+            ->assertSee('Semua Periode')
+            ->assertSee('Halaman: 1')
             ->assertSee('Kredit')
             ->assertSee('Kas')
             ->assertSee('Ekuitas Awal')
             ->assertSee('1001')
             ->assertSee('3001')
-            ->assertSee('Total Jurnal')
-            ->assertSee('Rp 125.000');
+            ->assertSee('Jumlah')
+            ->assertSee('125.000');
+
+        $this->get(route('jurnal.pdf', [
+            'dari' => now()->toDateString(),
+            'sampai' => now()->toDateString(),
+        ]))->assertOk()->assertHeader('content-type', 'application/pdf');
 
         $this->get('/jurnal/' . $jurnal->id)
             ->assertOk()
             ->assertSee('<th>Tanggal</th><th>Keterangan</th><th>Ref</th><th>Debet</th><th>Kredit</th>', false)
             ->assertSee('1001')
             ->assertSee('3001');
+
+        $this->get(route('buku-besar.index', ['akun_id' => $akunKas->id]))
+            ->assertOk()
+            ->assertSee('SLB MINI BAKTI')
+            ->assertSee('BUKU BESAR')
+            ->assertSee('SEMUA PERIODE')
+            ->assertSee('No Akun:')
+            ->assertSee('Nama Akun:')
+            ->assertSee('<th rowspan="2">Tanggal</th>', false)
+            ->assertSee('<th colspan="2">Saldo</th>', false)
+            ->assertSee('Ekuitas Awal')
+            ->assertSee($jurnal->nomor_jurnal)
+            ->assertSee('125.000');
     }
 
     public function test_pimpinan_dapat_membuka_persetujuan_dan_dilarang_modul_admin(): void
@@ -400,8 +424,16 @@ class FrontendTahapTigaTest extends TestCase
             ->assertOk()
             ->assertSee('Riwayat Kas Keluar')
             ->assertDontSee('Tambah Pengeluaran');
-        $this->get('/laporan-keuangan')->assertOk();
-        $this->get('/laporan-keuangan/pdf')->assertOk();
+        $this->get('/laporan-keuangan')->assertOk()
+            ->assertSee('SLB MINI BAKTI')
+            ->assertSee('LAPORAN KEUANGAN')
+            ->assertSee('ASET')
+            ->assertSee('LIABILITAS')
+            ->assertSee('ASET NETO')
+            ->assertSee('PENDAPATAN')
+            ->assertSee('BEBAN')
+            ->assertSee('Jumlah Mutasi Periode');
+        $this->get('/laporan-keuangan/pdf')->assertOk()->assertHeader('content-type', 'application/pdf');
         $this->get('/laporan-keuangan/excel')->assertOk();
         $this->get('/siswa')
             ->assertOk()

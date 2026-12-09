@@ -1,5 +1,18 @@
 @extends('layouts.app') @section('title','Data Siswa') @section('content')
 <div class="page-title"><h1>Data Siswa</h1>@role('Admin Keuangan')<a class="btn btn-primary" href="{{ route('siswa.create') }}">Tambah Siswa</a>@endrole</div>
+@role('Admin Keuangan')
+<div class="card card-pad" style="margin-bottom:14px">
+    <div class="page-title" style="margin-bottom:12px">
+        <div><strong>Impor Data Siswa</strong><div style="font-size:13px;color:#64748b;margin-top:4px">Gunakan template Excel. Kolom wajib: NIS, Nama, Jenjang, dan Kelas. Jenjang: TK, SD, SMP, atau SMA; kelas menyesuaikan jenjang. Isi NIS dan telepon sebagai teks agar angka nol di depan tidak hilang.</div></div>
+        <a class="btn btn-secondary" href="{{ route('siswa.template') }}">Unduh Template</a>
+    </div>
+    <form method="POST" action="{{ route('siswa.import') }}" enctype="multipart/form-data" class="filter-bar">
+        @csrf
+        <label class="field">File Excel<input type="file" name="file" accept=".xlsx,.xls" required></label>
+        <button class="btn btn-primary" type="submit">Impor Siswa</button>
+    </form>
+</div>
+@endrole
 <div class="card table-wrap"><table>
 <thead><tr><th>NIS</th><th>Nama</th><th>Jenjang</th><th>Kelas</th><th>Telepon</th><th>Status</th><th>Aksi</th></tr></thead>
 <tbody>
