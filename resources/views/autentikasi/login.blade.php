@@ -9,7 +9,7 @@
     <section class="login-box">
         <div class="login-brand">
             <img class="login-logo" src="{{ asset('images/sipebakti-logo.jpg') }}" alt="Logo SIPEBAKTI">
-            <p>Sistem Informasi Kas & Penggajian</p>
+            
         </div>
         @if($errors->any())<div class="alert alert-error">{{ $errors->first() }}</div>@endif
         <form method="POST" action="{{ route('login') }}">
