@@ -2,7 +2,7 @@
 <div class="page-title"><h1>{{ request('jenis_sumber')==='SPP'?'Riwayat Pembayaran SPP':'Kas Masuk' }}</h1>@role('Admin Keuangan')<a class="btn btn-primary" href="{{ route('kas-masuk.create') }}">Tambah Transaksi</a>@endrole</div>
 <form class="filter-bar card card-pad" method="GET">
 <label class="field">Jenis<select name="jenis_sumber"><option value="">Semua</option>@foreach(['SPP','Dana BOS','Donatur'] as $jenis)<option {{ request('jenis_sumber')==$jenis?'selected':'' }}>{{ $jenis }}</option>@endforeach</select></label>
-<label class="field">Jenjang<select name="jenjang"><option value="">Semua Jenjang</option>@foreach(['TK','SD','SMP','SMA'] as $jenjang)<option value="{{ $jenjang }}" {{ request('jenjang')===$jenjang?'selected':'' }}>{{ $jenjang }}</option>@endforeach</select></label>
+<label class="field">Jenjang<select name="jenjang"><option value="">Semua Jenjang</option>@foreach(['SDLB','SMPLB','SMALB'] as $jenjang)<option value="{{ $jenjang }}" {{ request('jenjang')===$jenjang?'selected':'' }}>{{ $jenjang }}</option>@endforeach</select></label>
 <label class="field">Dari<input type="date" name="dari" value="{{ request('dari') }}"></label><label class="field">Sampai<input type="date" name="sampai" value="{{ request('sampai') }}"></label><button class="btn btn-primary">Filter</button>
 </form>
 <div class="card table-wrap"><table><thead><tr><th>Nomor</th><th>Tanggal</th><th>Jenis</th><th>Sumber</th><th>Jenjang</th><th>Nominal</th><th>Status</th><th>Aksi</th></tr></thead><tbody>

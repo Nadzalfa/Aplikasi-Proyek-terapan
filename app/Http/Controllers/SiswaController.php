@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\SimpanSiswaRequest;
 use App\Models\KasMasuk;
+use App\Models\NominalSppJenjang;
 use App\Models\Siswa;
 use App\Services\LogAktivitasService;
 use Illuminate\Http\Request;
@@ -22,7 +23,29 @@ class SiswaController extends Controller
 
         $siswa = Siswa::orderBy('nama')->get();
 
-        return view('siswa.spp', compact('siswa', 'daftarSiswa'));
+        $nominalSpp = NominalSppJenjang::whereIn('jenjang', ['SDLB', 'SMPLB', 'SMALB'])
+            ->pluck('nominal_spp', 'jenjang');
+
+        return view('siswa.spp', compact('siswa', 'daftarSiswa', 'nominalSpp'));
+    }
+
+    public function updateNominalSpp(Request $request)
+    {
+        $data = $request->validate([
+            'nominal_spp' => ['required', 'array:SDLB,SMPLB,SMALB'],
+            'nominal_spp.SDLB' => ['required', 'numeric', 'gt:0'],
+            'nominal_spp.SMPLB' => ['required', 'numeric', 'gt:0'],
+            'nominal_spp.SMALB' => ['required', 'numeric', 'gt:0'],
+        ]);
+
+        foreach (['SDLB', 'SMPLB', 'SMALB'] as $jenjang) {
+            NominalSppJenjang::updateOrCreate(
+                ['jenjang' => $jenjang],
+                ['nominal_spp' => $data['nominal_spp'][$jenjang]]
+            );
+        }
+
+        return back()->with('berhasil', 'Nominal SPP per jenjang berhasil diperbarui.');
     }
 
     public function showSpp(Siswa $siswa, Request $request)
@@ -53,7 +76,15 @@ class SiswaController extends Controller
 
     public function sppInfo(Siswa $siswa)
     {
-        if (!$siswa->dapatBayarSpp()) {
+        $hariIni = now()->startOfDay();
+        if (
+            !$siswa->aktif
+            || $siswa->nominal_spp === null
+            || !$siswa->periode_mulai
+            || !$siswa->periode_selesai
+            || $siswa->periode_mulai->gt($hariIni)
+            || $siswa->periode_mulai->gt($siswa->periode_selesai)
+        ) {
             return response()->json([
                 'message' => 'Siswa tidak dapat membayar SPP: periksa status aktif, periode, dan nominal SPP.',
             ], 422);
@@ -101,10 +132,18 @@ class SiswaController extends Controller
 
         return $tagihan;
     }
-    public function create() { return view('siswa.create'); }
+    public function create()
+    {
+        $nominalSpp = NominalSppJenjang::whereIn('jenjang', ['SDLB', 'SMPLB', 'SMALB'])
+            ->pluck('nominal_spp', 'jenjang');
+
+        return view('siswa.create', compact('nominalSpp'));
+    }
     public function store(SimpanSiswaRequest $request, LogAktivitasService $log)
     {
-        $siswa = Siswa::create($request->validated());
+        $data = $request->validated();
+        $data['nominal_spp'] = NominalSppJenjang::where('jenjang', $data['jenjang'])->value('nominal_spp');
+        $siswa = Siswa::create($data);
         $log->catat('MENAMBAH', 'Siswa', $siswa->id, 'Menambah data siswa ' . $siswa->nama);
         return redirect()->route('siswa.index')->with('berhasil', 'Data siswa berhasil disimpan.');
     }

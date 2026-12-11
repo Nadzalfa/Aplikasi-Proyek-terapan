@@ -40,7 +40,7 @@
 
     <div class="card table-wrap">
         <table>
-            <thead><tr><th>Periode SPP</th><th>Status</th><th>Tanggal Bayar</th><th>Nominal</th><th>Metode</th><th>Bukti</th></tr></thead>
+            <thead><tr><th>Periode SPP</th><th>Status</th><th>Tanggal Bayar</th><th>Nominal</th><th>Metode</th><th>Bukti</th><th>Aksi</th></tr></thead>
             <tbody>
                 @foreach($riwayatSpp['tagihan'] as $tagihan)
                     <tr>
@@ -56,9 +56,16 @@
                                 -
                             @endif
                         </td>
+                        <td>
+                            @if($tagihan['status'] === 'Tunggakan' && auth()->user()->hasRole('Admin Keuangan') && $siswa->aktif)
+                                <a class="btn btn-primary" href="{{ route('kas-masuk.create', ['jenis_sumber' => 'SPP', 'siswa_id' => $siswa->id, 'periode_spp' => $tagihan['periode']]) }}">Bayar</a>
+                            @else
+                                -
+                            @endif
+                        </td>
                     </tr>
                 @endforeach
-                @if($riwayatSpp['tagihan']->isEmpty())<tr><td colspan="6" class="empty">Periode siswa belum diatur atau belum ada periode SPP.</td></tr>@endif
+                @if($riwayatSpp['tagihan']->isEmpty())<tr><td colspan="7" class="empty">Periode siswa belum diatur atau belum ada periode SPP.</td></tr>@endif
             </tbody>
         </table>
     </div>

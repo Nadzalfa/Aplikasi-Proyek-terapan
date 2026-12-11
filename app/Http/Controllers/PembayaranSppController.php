@@ -14,7 +14,7 @@ class PembayaranSppController extends Controller
     {
         $data = $request->validate([
             'siswa_id' => ['nullable', 'exists:siswa,id'],
-            'jenjang' => ['nullable', 'in:TK,SD,SMP,SMA'],
+            'jenjang' => ['nullable', 'in:SDLB,SMPLB,SMALB'],
             'dari' => ['nullable', 'date'],
             'sampai' => ['nullable', 'date', 'after_or_equal:dari'],
         ]);

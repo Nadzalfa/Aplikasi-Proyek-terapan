@@ -7,7 +7,7 @@
     <label class="field">Jenjang
         <select name="jenjang">
             <option value="">Semua jenjang</option>
-            @foreach(['TK','SD','SMP','SMA'] as $jenjang)
+            @foreach(['SDLB','SMPLB','SMALB'] as $jenjang)
                 <option value="{{ $jenjang }}" {{ request('jenjang') === $jenjang ? 'selected' : '' }}>{{ $jenjang }}</option>
             @endforeach
         </select>

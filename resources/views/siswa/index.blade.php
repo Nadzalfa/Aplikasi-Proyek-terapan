@@ -3,7 +3,7 @@
 @role('Admin Keuangan')
 <div class="card card-pad" style="margin-bottom:14px">
     <div class="page-title" style="margin-bottom:12px">
-        <div><strong>Impor Data Siswa</strong><div style="font-size:13px;color:#64748b;margin-top:4px">Gunakan template Excel. Kolom wajib: NIS, Nama, Jenjang, dan Kelas. Jenjang: TK, SD, SMP, atau SMA; kelas menyesuaikan jenjang. Isi NIS dan telepon sebagai teks agar angka nol di depan tidak hilang.</div></div>
+        <div><strong>Impor Data Siswa</strong><div style="font-size:13px;color:#64748b;margin-top:4px">Gunakan template Excel. Kolom wajib: NIS, Nama, Jenjang, dan Kelas. Jenjang: SDLB, SMPLB, atau SMALB; kelas menyesuaikan jenjang. Isi NIS dan telepon sebagai teks agar angka nol di depan tidak hilang.</div></div>
         <a class="btn btn-secondary" href="{{ route('siswa.template') }}">Unduh Template</a>
     </div>
     <form method="POST" action="{{ route('siswa.import') }}" enctype="multipart/form-data" class="filter-bar">

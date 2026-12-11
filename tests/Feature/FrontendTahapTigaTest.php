@@ -23,7 +23,27 @@ class FrontendTahapTigaTest extends TestCase
 
     public function test_halaman_login_tampil(): void
     {
-        $this->get('/login')->assertOk()->assertSee('SIPEBAKTI');
+        $this->get('/login')
+            ->assertOk()
+            ->assertSee('SIPEBAKTI')
+            ->assertSee('images/sipebakti-logo.jpg')
+            ->assertSee('id="login-password" type="password"', false)
+            ->assertSee('id="toggle-password"', false)
+            ->assertSee('aria-label="Tampilkan kata sandi"', false)
+            ->assertSee('id="password-eye-slash"', false)
+            ->assertSee('<svg id="password-eye"', false)
+            ->assertDontSee('password-eye-off', false);
+    }
+
+    public function test_sidebar_dashboard_menampilkan_logo_sipebakti(): void
+    {
+        $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('images/sipebakti-mark.jpg')
+            ->assertSee('class="brand-logo"', false);
     }
 
     public function test_akun_seeded_menggunakan_hash_password_bcrypt(): void
@@ -176,7 +196,7 @@ class FrontendTahapTigaTest extends TestCase
         $payload = [
             'nis' => 'TEST-001',
             'nama' => 'Siswa Uji',
-            'jenjang' => 'SMA',
+            'jenjang' => 'SMALB',
             'kelas' => '1',
         ];
 
@@ -219,20 +239,18 @@ class FrontendTahapTigaTest extends TestCase
         $this->actingAs($admin)->get('/siswa/create')
             ->assertOk()
             ->assertSee('name="jenjang"', false)
-            ->assertSee('value="TK">TK', false)
-            ->assertSee('value="SD">SD', false)
-            ->assertSee('value="SMP">SMP', false)
-            ->assertSee('value="SMA">SMA', false)
-            ->assertSee("'TK': ['TK A', 'TK B']", false)
-            ->assertSee("'SD': ['1', '2', '3', '4', '5', '6']", false)
-            ->assertSee("'SMP': ['1', '2', '3']", false)
-            ->assertSee("'SMA': ['1', '2', '3']", false);
+            ->assertSee('value="SDLB">SDLB', false)
+            ->assertSee('value="SMPLB">SMPLB', false)
+            ->assertSee('value="SMALB">SMALB', false)
+            ->assertSee("'SDLB': ['1', '2', '3', '4', '5', '6']", false)
+            ->assertSee("'SMPLB': ['1', '2', '3']", false)
+            ->assertSee("'SMALB': ['1', '2', '3']", false);
 
         $this->from('/siswa/create')->post('/siswa', [
             'nis' => '2026998',
             'nama' => 'Siswa Uji Kelas',
-            'jenjang' => 'TK',
-            'kelas' => '1',
+            'jenjang' => 'SDLB',
+            'kelas' => '7',
         ])->assertRedirect('/siswa/create')->assertSessionHasErrors('kelas');
         $this->assertDatabaseMissing('siswa', ['nis' => '2026998']);
     }

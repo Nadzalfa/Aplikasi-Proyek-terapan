@@ -12,7 +12,7 @@
     <div class="app-shell">
         <aside class="sidebar" :class="{ 'open': sidebar }">
             <div class="brand">
-                <div class="brand-mark">S</div>
+                <img class="brand-logo" src="{{ asset('images/sipebakti-mark.jpg') }}" alt="">
                 <div><strong>SIPEBAKTI</strong><small>Kas & Penggajian</small></div>
             </div>
             <nav class="nav">

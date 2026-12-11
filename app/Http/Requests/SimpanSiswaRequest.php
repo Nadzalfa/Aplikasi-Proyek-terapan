@@ -9,10 +9,9 @@ use Illuminate\Validation\Rule;
 class SimpanSiswaRequest extends FormRequest
 {
     public const KELAS_BY_JENJANG = [
-        'TK' => ['TK A', 'TK B'],
-        'SD' => ['1', '2', '3', '4', '5', '6'],
-        'SMP' => ['1', '2', '3'],
-        'SMA' => ['1', '2', '3'],
+        'SDLB' => ['1', '2', '3', '4', '5', '6'],
+        'SMPLB' => ['1', '2', '3'],
+        'SMALB' => ['1', '2', '3'],
     ];
 
     /**

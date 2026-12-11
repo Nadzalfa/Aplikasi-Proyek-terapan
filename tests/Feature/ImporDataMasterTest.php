@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Siswa;
+use App\Models\NominalSppJenjang;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -24,6 +25,7 @@ class ImporDataMasterTest extends TestCase
     public function test_admin_dapat_mengimpor_siswa_dan_guru_dengan_template_excel(): void
     {
         $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
+        NominalSppJenjang::create(['jenjang' => 'SDLB', 'nominal_spp' => 350000]);
 
         $this->actingAs($admin)->get(route('siswa.index'))
             ->assertOk()
@@ -33,7 +35,7 @@ class ImporDataMasterTest extends TestCase
         $this->actingAs($admin)->post(route('siswa.import'), [
             'file' => $this->fileExcel(
                 ['NIS', 'Nama', 'Jenjang', 'Kelas', 'Jenis Kelamin', 'Alamat', 'Nama Wali', 'Nomor Telepon'],
-                [['20269991', 'Siswa Impor', 'SD', '2', 'Perempuan', 'Alamat Siswa', 'Wali Siswa', '08123456789']],
+                [['20269991', 'Siswa Impor', 'SDLB', '2', 'Perempuan', 'Alamat Siswa', 'Wali Siswa', '08123456789']],
                 'siswa.xlsx'
             ),
         ])->assertRedirect(route('siswa.index'))->assertSessionHas('berhasil', '1 data siswa berhasil diimpor.');
@@ -41,8 +43,9 @@ class ImporDataMasterTest extends TestCase
         $this->assertDatabaseHas('siswa', [
             'nis' => '20269991',
             'nama' => 'Siswa Impor',
-            'jenjang' => 'SD',
+            'jenjang' => 'SDLB',
             'kelas' => '2',
+            'nominal_spp' => 350000,
             'aktif' => true,
         ]);
 
@@ -70,7 +73,7 @@ class ImporDataMasterTest extends TestCase
         Siswa::create([
             'nis' => '20269992',
             'nama' => 'Siswa Sudah Ada',
-            'jenjang' => 'SD',
+            'jenjang' => 'SDLB',
             'kelas' => '1',
             'aktif' => true,
         ]);
@@ -79,8 +82,8 @@ class ImporDataMasterTest extends TestCase
             'file' => $this->fileExcel(
                 ['NIS', 'Nama', 'Jenjang', 'Kelas'],
                 [
-                    ['20269993', 'Siswa Baru', 'SD', '2'],
-                    ['20269992', 'NIS Duplikat', 'SD', '3'],
+                    ['20269993', 'Siswa Baru', 'SDLB', '2'],
+                    ['20269992', 'NIS Duplikat', 'SDLB', '3'],
                 ],
                 'siswa-duplikat.xlsx'
             ),

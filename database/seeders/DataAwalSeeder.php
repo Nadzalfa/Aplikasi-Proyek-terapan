@@ -64,11 +64,11 @@ class DataAwalSeeder extends Seeder
 
         Siswa::updateOrCreate(
             ['nis' => '2026001'],
-            ['nama' => 'Ahmad Rizki', 'jenjang' => 'SMA', 'kelas' => '1', 'jenis_kelamin' => 'Laki-laki', 'aktif' => true]
+            ['nama' => 'Ahmad Rizki', 'jenjang' => 'SMALB', 'kelas' => '1', 'jenis_kelamin' => 'Laki-laki', 'aktif' => true]
         );
         Siswa::updateOrCreate(
             ['nis' => '2026002'],
-            ['nama' => 'Siti Aminah', 'jenjang' => 'SMA', 'kelas' => '2', 'jenis_kelamin' => 'Perempuan', 'aktif' => true]
+            ['nama' => 'Siti Aminah', 'jenjang' => 'SMALB', 'kelas' => '2', 'jenis_kelamin' => 'Perempuan', 'aktif' => true]
         );
 
         $pegawai = Pegawai::updateOrCreate(

@@ -2,7 +2,7 @@
 
 **Nama Proyek:** Sistem Informasi Kas & Penggajian Berbasis Web
 
-**Versi Dokumen:** 1.3
+**Versi Dokumen:** 1.4
 
 **Platform:** Aplikasi Web
 
@@ -58,7 +58,8 @@ Aplikasi ini adalah sistem informasi berbasis web yang dirancang khusus untuk me
 
 ## 5. Kebutuhan Fungsional (Functional Requirements)
 
-* Data Siswa menyimpan jenjang pendidikan **TK**, **SD**, **SMP**, atau **SMA**. Pilihan kelas menyesuaikan jenjang: **TK A/TK B**, **SD 1-6**, dan **SMP/SMA 1-3**; kombinasi jenjang dan kelas divalidasi saat penyimpanan.
+* Data Siswa menyimpan jenjang pendidikan **SDLB**, **SMPLB**, atau **SMALB**. Pilihan kelas menyesuaikan jenjang: **SDLB 1-6** dan **SMPLB/SMALB 1-3**; kombinasi jenjang dan kelas divalidasi saat penyimpanan.
+* Admin Keuangan dapat menetapkan nominal SPP bulanan untuk jenjang **SDLB**, **SMPLB**, dan **SMALB** pada halaman Pembayaran SPP. Saat jenjang dipilih pada form siswa baru, nominal yang berlaku otomatis ditampilkan dan disimpan pada data siswa.
 * Admin Keuangan dapat mengimpor Data Siswa dan Data Guru/Pegawai dari file Excel `.xlsx` atau `.xls` melalui template yang disediakan di halaman masing-masing. Impor memvalidasi setiap baris dan membatalkan seluruh file jika ada data tidak valid atau NIS siswa duplikat; NIP Guru/Pegawai dibuat otomatis.
 
 ### 5.1. Modul Master Data Pegawai & Komponen Gaji
@@ -73,7 +74,7 @@ Aplikasi ini adalah sistem informasi berbasis web yang dirancang khusus untuk me
 
 ### 5.2. Modul Kas Masuk
 * **Input Kas Masuk:** Admin dapat mencatat setiap pemasukan dana dengan mengisi tanggal transaksi, sumber dana, nominal pemasukan, dan keterangan.
-* **Pembayaran SPP:** Halaman menampilkan daftar siswa dengan tombol **Detail** dan, untuk Bendahara, tombol **Bayar** di sampingnya. Tombol Bayar membuka form pembayaran dengan siswa terpilih dan pilihan bulan tagihan jika siswa memenuhi syarat; jika tidak, tombol ditampilkan nonaktif. Halaman Detail menyediakan filter tahun dan menampilkan tagihan/pembayaran beserta status lunas atau tunggakan untuk tahun yang dipilih.
+* **Pembayaran SPP:** Admin Keuangan dapat mengatur nominal bulanan untuk jenjang **SDLB**, **SMPLB**, dan **SMALB**. Halaman menampilkan daftar siswa dengan tombol **Detail** dan, untuk Bendahara, tombol **Bayar** di sampingnya. Tombol Bayar membuka form pembayaran dengan siswa terpilih dan pilihan bulan tagihan jika siswa memenuhi syarat; jika tidak, tombol ditampilkan nonaktif. Halaman Detail menyediakan filter tahun, termasuk tahun sebelumnya, dan menampilkan tagihan/pembayaran beserta status lunas atau tunggakan untuk tahun yang dipilih. Setiap bulan berstatus tunggakan menyediakan tombol Bayar yang membuka form dengan siswa dan periode tagihan tersebut terpilih; tunggakan dalam periode sekolah tetap dapat dibayar setelah periode tersebut berakhir selama siswa masih aktif.
 * **Pencegahan Duplikasi:** Pembayaran SPP aktif hanya dapat dicatat satu kali per siswa dalam satu bulan. Kas Masuk non-SPP ditolak jika sumber, tanggal, nominal, dan keterangannya sama dengan transaksi aktif yang sudah tercatat. Pemberitahuan ditampilkan ketika transaksi ditolak.
 * **Riwayat Kas Masuk:** Menampilkan daftar seluruh dana yang masuk beserta total akumulasinya.
 * Setiap transaksi kas masuk otomatis menjurnal debit ke akun **Kas** dan kredit ke akun pendapatan yang sesuai sumbernya (**Pendapatan SPP**, **Pendapatan Dana BOS**, atau **Pendapatan Donatur**) dari daftar COA.
@@ -128,8 +129,10 @@ Aplikasi ini adalah sistem informasi berbasis web yang dirancang khusus untuk me
 
 * **Integritas Data Transaksi:** Proses konfirmasi pembayaran gaji dan pencatatan ke kas keluar harus dieksekusi dalam satu transaksi basis data (*atomic transaction*) agar tidak terjadi selisih antara data gaji yang dibayar dan saldo kas.
 * **Keamanan Akses:** Sistem dilengkapi halaman *login* dan pembatasan hak akses sesuai peran pengguna. Password akun, termasuk akun yang dibuat melalui seeder, wajib disimpan sebagai hash bcrypt menggunakan mekanisme hashing Laravel dan tidak boleh disimpan sebagai teks biasa. Kepala Sekolah hanya dapat membuka persetujuan penggajian dan halaman laporan/riwayat keuangan dalam mode baca-saja; Bendahara tidak dapat menyetujui atau menolak penggajian.
+* Form login menyediakan tombol ikon mata untuk menampilkan atau menyembunyikan kata sandi sebelum dikirim.
 * **Audit Trail:** Aktivitas penting tetap dicatat di backend, tanpa menyediakan halaman atau menu Log Aktivitas.
 * **Antarmuka Responsif:** Tampilan menyesuaikan berbagai lebar layar komputer, laptop, tablet, dan ponsel; kartu, form, header, serta konten dapat mengalir ulang tanpa mengunci aplikasi pada satu ukuran layar. Tabel tetap dapat digulir horizontal pada layar sempit.
+* Logo SIPEBAKTI ditampilkan pada halaman login dan identitas sidebar dashboard.
 
 ## 7. Alur Kerja Utama (Core User Flow)
 

@@ -3,6 +3,7 @@
 namespace App\Imports;
 
 use App\Http\Requests\SimpanSiswaRequest;
+use App\Models\NominalSppJenjang;
 use App\Models\Siswa;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Validator;
@@ -81,8 +82,15 @@ class SiswaImport implements ToCollection, WithHeadingRow
             throw ValidationException::withMessages(['file' => $pesanKesalahan]);
         }
 
+        $nominalSppPerJenjang = NominalSppJenjang::whereIn('jenjang', array_keys(SimpanSiswaRequest::KELAS_BY_JENJANG))
+            ->pluck('nominal_spp', 'jenjang');
+
         foreach ($dataTervalidasi as $data) {
-            Siswa::create([...$data, 'aktif' => true]);
+            Siswa::create([
+                ...$data,
+                'nominal_spp' => $nominalSppPerJenjang->get($data['jenjang']),
+                'aktif' => true,
+            ]);
         }
 
         $this->jumlahDiimpor = count($dataTervalidasi);

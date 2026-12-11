@@ -7,6 +7,7 @@ use App\Models\DetailPenggajian;
 use App\Models\JurnalUmum;
 use App\Models\KasKeluar;
 use App\Models\KasMasuk;
+use App\Models\NominalSppJenjang;
 use App\Models\SumberDana;
 use App\Models\Pegawai;
 use App\Models\PeriodePenggajian;
@@ -823,6 +824,7 @@ class BisnisTahapDuaTest extends TestCase
     public function test_menambah_siswa_tidak_membuat_kas_masuk_spp_otomatis(): void
     {
         $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
+        NominalSppJenjang::create(['jenjang' => 'SMALB', 'nominal_spp' => 625000]);
         $this->actingAs($admin);
 
         $response = $this->post('/siswa', [
@@ -847,6 +849,43 @@ class BisnisTahapDuaTest extends TestCase
         $this->assertSame('2026-01-01', $siswaBaru->periode_mulai->toDateString());
         $this->assertSame('2027-12-31', $siswaBaru->periode_selesai->toDateString());
         $this->assertDatabaseMissing('kas_masuk', ['siswa_id' => Siswa::where('nis', '2026999')->value('id')]);
+    }
+
+    public function test_nominal_spp_per_jenjang_dapat_diatur_dan_otomatis_diterapkan_ke_siswa_baru(): void
+    {
+        $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
+        $this->actingAs($admin);
+
+        $this->post(route('data-spp.nominal.update'), [
+            'nominal_spp' => [
+                'SDLB' => 350000,
+                'SMPLB' => 450000,
+                'SMALB' => 550000,
+            ],
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('nominal_spp_jenjang', [
+            'jenjang' => 'SDLB',
+            'nominal_spp' => 350000,
+        ]);
+        $this->get(route('siswa.create'))
+            ->assertOk()
+            ->assertSee('nominalSppByJenjang')
+            ->assertSee('350000.00');
+
+        $this->post(route('siswa.store'), [
+            'nis' => '2026998',
+            'nama' => 'Siswa Jenjang SD',
+            'jenjang' => 'SDLB',
+            'kelas' => '1',
+            'aktif' => 1,
+        ])->assertRedirect(route('siswa.index'));
+
+        $this->assertDatabaseHas('siswa', [
+            'nis' => '2026998',
+            'jenjang' => 'SDLB',
+            'nominal_spp' => 350000,
+        ]);
     }
 
     public function test_pembayaran_spp_dapat_dicatat_dengan_nominal_keterangan_dan_jenjang_siswa(): void
@@ -1058,6 +1097,55 @@ class BisnisTahapDuaTest extends TestCase
         ]))
             ->assertOk()
             ->assertSee("requestedPeriodeSpp: '2026-11-01'", false);
+    }
+
+    public function test_tunggakan_spp_tahun_lalu_dapat_dibayar_meski_periode_siswa_berakhir(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-11'));
+        $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
+        $siswa = Siswa::firstOrFail();
+        $siswa->update([
+            'periode_mulai' => '2024-01-01',
+            'periode_selesai' => '2025-12-31',
+            'nominal_spp' => 500000,
+        ]);
+        $this->actingAs($admin);
+
+        $this->get(route('kas-masuk.spp-info', $siswa))
+            ->assertOk()
+            ->assertJsonFragment(['periode' => '2025-12-01', 'label' => 'Desember 2025']);
+        $this->get(route('data-spp.show', ['siswa' => $siswa, 'tahun' => 2025]))
+            ->assertOk()
+            ->assertSee('Desember 2025')
+            ->assertSee(route('kas-masuk.create', [
+                'jenis_sumber' => 'SPP',
+                'siswa_id' => $siswa->id,
+                'periode_spp' => '2025-12-01',
+            ]), false);
+
+        $this->get(route('kas-masuk.create', [
+            'jenis_sumber' => 'SPP',
+            'siswa_id' => $siswa->id,
+            'periode_spp' => '2025-12-01',
+        ]))
+            ->assertOk()
+            ->assertSee("requestedPeriodeSpp: '2025-12-01'", false);
+
+        $this->post(route('kas-masuk.store'), [
+            'jenis_sumber' => 'SPP',
+            'siswa_id' => $siswa->id,
+            'periode_spp' => '2025-12-01',
+            'tanggal' => '2026-12-11',
+            'nominal' => 1,
+            'metode_pembayaran' => 'Cash',
+            'keterangan' => 'Pembayaran tunggakan tahun lalu',
+        ])->assertRedirect(route('data-spp.index'));
+
+        $this->assertDatabaseHas('kas_masuk', [
+            'siswa_id' => $siswa->id,
+            'periode_spp' => '2025-12-01',
+            'nominal' => 500000,
+        ]);
     }
 
     public function test_spp_ditolak_setelah_masa_aktif_siswa_berakhir(): void
