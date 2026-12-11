@@ -143,3 +143,9 @@ Aplikasi ini adalah sistem informasi berbasis web yang dirancang khusus untuk me
 5. **Perbaikan Pengajuan Ditolak:** Jika baris ditolak, Bendahara melihat alasan penolakan, memperbaiki rincian nominal, lalu menyimpan untuk mengajukannya kembali ke Kepala Sekolah.
 6. **Pembayaran & Pencatatan Kas Keluar:** Setelah pembayaran aktual dilakukan, Bendahara mencatat pembayaran pegawai yang telah disetujui. Setiap pembayaran membuat transaksi **Kas Keluar** individual dan mengurangi saldo kas sesuai nominal pegawai. Tindakan Bendahara ini bukan persetujuan status penggajian.
 7. **Pelaporan:** Bendahara mencetak slip gaji individual; Kepala Sekolah melihat dan mengunduh laporan keuangan.
+
+## 7. Deployment dan Migrasi Database
+
+* Deploy kode aplikasi bersama seluruh file migration yang menjadi bagian dari rilis yang sama.
+* Sebelum memperbarui database hosting, buat cadangan database lalu jalankan `php artisan migrate --force`.
+* Periksa `php artisan migrate:status` dan pastikan migration yang dibutuhkan berstatus **Ran**. Error tabel atau kolom tidak ditemukan biasanya menandakan kode dan skema database belum berasal dari rilis yang sama.
