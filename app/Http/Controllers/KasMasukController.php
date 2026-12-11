@@ -38,7 +38,9 @@ class KasMasukController extends Controller
     {
         try {
             $kasMasuk = $service->simpan($request->validated());
-            return redirect()->route('kas-masuk.index')->with('berhasil', 'Kas masuk ' . $kasMasuk->nomor_transaksi . ' berhasil dicatat.');
+            $route = $kasMasuk->jenis_sumber === 'SPP' ? 'data-spp.index' : 'kas-masuk.index';
+
+            return redirect()->route($route)->with('berhasil', 'Kas masuk ' . $kasMasuk->nomor_transaksi . ' berhasil dicatat.');
         } catch (\InvalidArgumentException $e) {
             return back()->withInput()->withErrors(['nominal' => $e->getMessage()]);
         }

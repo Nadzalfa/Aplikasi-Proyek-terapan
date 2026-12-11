@@ -38,6 +38,8 @@ class SimpanSiswaRequest extends FormRequest
             'alamat' => ['nullable', 'string', 'max:255'],
             'nama_wali' => ['nullable', 'string', 'max:255'],
             'nomor_telepon' => ['nullable', 'string', 'max:15', 'regex:/^[0-9]+$/'],
+            'periode_mulai' => ['nullable', 'date'],
+            'periode_selesai' => ['nullable', 'date', 'after_or_equal:periode_mulai'],
             'aktif' => ['sometimes', 'boolean'],
         ];
     }

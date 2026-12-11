@@ -58,7 +58,7 @@ Aplikasi ini adalah sistem informasi berbasis web yang dirancang khusus untuk me
 
 ## 5. Kebutuhan Fungsional (Functional Requirements)
 
-* Data Siswa menyimpan jenjang pendidikan **SDLB**, **SMPLB**, atau **SMALB**. Pilihan kelas menyesuaikan jenjang: **SDLB 1-6** dan **SMPLB/SMALB 1-3**; kombinasi jenjang dan kelas divalidasi saat penyimpanan.
+* Data Siswa menyimpan jenjang pendidikan **SDLB**, **SMPLB**, atau **SMALB**. Pilihan kelas menyesuaikan jenjang: **SDLB 1-6** dan **SMPLB/SMALB 1-3**; kombinasi jenjang dan kelas divalidasi saat penyimpanan. Jika periode siswa tidak diisi, sistem menetapkan periode mulai pada 1 Januari tahun berjalan dan periode selesai pada 31 Desember tahun berikutnya.
 * Admin Keuangan dapat menetapkan nominal SPP bulanan untuk jenjang **SDLB**, **SMPLB**, dan **SMALB** pada halaman Pembayaran SPP. Saat jenjang dipilih pada form siswa baru, nominal yang berlaku otomatis ditampilkan dan disimpan pada data siswa.
 * Admin Keuangan dapat mengimpor Data Siswa dan Data Guru/Pegawai dari file Excel `.xlsx` atau `.xls` melalui template yang disediakan di halaman masing-masing. Impor memvalidasi setiap baris dan membatalkan seluruh file jika ada data tidak valid atau NIS siswa duplikat; NIP Guru/Pegawai dibuat otomatis.
 

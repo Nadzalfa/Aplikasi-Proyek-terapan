@@ -143,6 +143,8 @@ class SiswaController extends Controller
     {
         $data = $request->validated();
         $data['nominal_spp'] = NominalSppJenjang::where('jenjang', $data['jenjang'])->value('nominal_spp');
+        $data['periode_mulai'] ??= now()->startOfYear()->toDateString();
+        $data['periode_selesai'] ??= now()->addYear()->endOfYear()->toDateString();
         $siswa = Siswa::create($data);
         $log->catat('MENAMBAH', 'Siswa', $siswa->id, 'Menambah data siswa ' . $siswa->nama);
         return redirect()->route('siswa.index')->with('berhasil', 'Data siswa berhasil disimpan.');
