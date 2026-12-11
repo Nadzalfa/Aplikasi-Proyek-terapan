@@ -132,7 +132,7 @@ Aplikasi ini adalah sistem informasi berbasis web yang dirancang khusus untuk me
 * Form login menyediakan tombol ikon mata untuk menampilkan atau menyembunyikan kata sandi sebelum dikirim.
 * **Audit Trail:** Aktivitas penting tetap dicatat di backend, tanpa menyediakan halaman atau menu Log Aktivitas.
 * **Antarmuka Responsif:** Tampilan menyesuaikan berbagai lebar layar komputer, laptop, tablet, dan ponsel; kartu, form, header, serta konten dapat mengalir ulang tanpa mengunci aplikasi pada satu ukuran layar. Tabel tetap dapat digulir horizontal pada layar sempit.
-* Logo SIPEBAKTI ditampilkan pada halaman login dan identitas sidebar dashboard.
+* Logo SIPEBAKTI ditampilkan secara responsif dengan lebar maksimum 150px pada halaman login dan sebagai identitas sidebar dashboard.
 
 ## 7. Alur Kerja Utama (Core User Flow)
 
