@@ -14,6 +14,11 @@ class KomponenGajiController extends Controller
     public function store(SimpanKomponenGajiRequest $request, LogAktivitasService $log)
     {
         $data = $request->validated();
+        $pegawai = Pegawai::findOrFail($data['pegawai_id']);
+        $data['berlaku_mulai'] = $pegawai->periode_mulai?->toDateString() ?? $data['berlaku_mulai'];
+        if ($pegawai->periode_selesai) {
+            $data['berlaku_selesai'] = $pegawai->periode_selesai->toDateString();
+        }
         $data['tunjangan'] = (float) $data['tunjangan_transportasi']
             + (float) $data['tunjangan_bpjs']
             + (float) $data['tunjangan_lain'];
@@ -26,6 +31,9 @@ class KomponenGajiController extends Controller
     public function update(SimpanKomponenGajiRequest $request, KomponenGaji $komponen_gaji, LogAktivitasService $log)
     {
         $data = $request->validated();
+        $pegawai = Pegawai::findOrFail($data['pegawai_id']);
+        $data['berlaku_mulai'] = $pegawai->periode_mulai?->toDateString() ?? $data['berlaku_mulai'];
+        $data['berlaku_selesai'] = $pegawai->periode_selesai?->toDateString();
         $data['tunjangan'] = (float) $data['tunjangan_transportasi']
             + (float) $data['tunjangan_bpjs']
             + (float) $data['tunjangan_lain'];

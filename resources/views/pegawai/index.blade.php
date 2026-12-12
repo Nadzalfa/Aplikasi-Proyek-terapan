@@ -3,7 +3,7 @@
 @role('Admin Keuangan')
 <div class="card card-pad" style="margin-bottom:14px">
     <div class="page-title" style="margin-bottom:12px">
-        <div><strong>Impor Data Guru/Pegawai</strong><div style="font-size:13px;color:#64748b;margin-top:4px">Gunakan template Excel. Kolom wajib: Nama dan Jabatan (Guru, Staf, atau Kepala Sekolah). Bank opsional; NIP dibuat otomatis.</div></div>
+        <div><strong>Impor Data Guru/Pegawai</strong><div style="font-size:13px;color:#64748b;margin-top:4px">Gunakan template Excel. Kolom wajib: Nama dan Jabatan (Guru, Staf, atau Kepala Sekolah). Periode Mulai dan Periode Selesai akan digunakan pada komponen gaji. Bank opsional; NIP dibuat otomatis.</div></div>
         <a class="btn btn-secondary" href="{{ route('pegawai.template') }}">Unduh Template</a>
     </div>
     <form method="POST" action="{{ route('pegawai.import') }}" enctype="multipart/form-data" class="filter-bar">

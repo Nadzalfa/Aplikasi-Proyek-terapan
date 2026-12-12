@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class SumberDana extends Model
 {
     protected $table = 'sumber_dana';
-    protected $fillable = ['jenis', 'nama', 'keterangan', 'tanggal', 'nominal', 'aktif'];
+    protected $fillable = ['jenis', 'nama', 'keterangan', 'tanggal', 'nominal', 'metode_pembayaran', 'nama_bank', 'nomor_rekening', 'bukti_transfer', 'aktif'];
     protected function casts(): array
     {
         return ['aktif' => 'boolean', 'tanggal' => 'date', 'nominal' => 'decimal:2'];

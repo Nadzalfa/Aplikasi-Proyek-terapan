@@ -46,6 +46,8 @@ class PegawaiImport implements ToCollection, WithHeadingRow
                 'jabatan' => ['required', Rule::in(array_keys(NomorIndukPegawaiService::PREFIX_NIP))],
                 'nama_bank' => ['nullable', 'string', 'max:50', Rule::in(SimpanPegawaiRequest::BANK_OPTIONS)],
                 'nomor_rekening' => ['nullable', 'string', 'max:50'],
+                'periode_mulai' => ['nullable', 'date'],
+                'periode_selesai' => ['nullable', 'date', 'after_or_equal:periode_mulai'],
             ]);
 
             if ($validator->fails()) {
@@ -67,6 +69,7 @@ class PegawaiImport implements ToCollection, WithHeadingRow
             Pegawai::create([
                 ...$data,
                 'nip' => $this->nomorInduk->berikutnya($data['jabatan']),
+                'periode_mulai' => $data['periode_mulai'] ?? now()->startOfYear()->toDateString(),
                 'aktif' => true,
             ]);
         }
@@ -86,7 +89,7 @@ class PegawaiImport implements ToCollection, WithHeadingRow
     private function normalisasi(array $row): array
     {
         $hasil = [];
-        foreach (['nama', 'jabatan', 'nama_bank', 'nomor_rekening'] as $kolom) {
+        foreach (['nama', 'jabatan', 'nama_bank', 'nomor_rekening', 'periode_mulai', 'periode_selesai'] as $kolom) {
             $nilai = $row[$kolom] ?? null;
             $hasil[$kolom] = is_scalar($nilai) ? trim((string) $nilai) : null;
             if ($hasil[$kolom] === '') {

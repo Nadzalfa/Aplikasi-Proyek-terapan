@@ -46,6 +46,8 @@ class SimpanPegawaiRequest extends FormRequest
             'jabatan' => ['required', Rule::in(array_keys(NomorIndukPegawaiService::PREFIX_NIP))],
             'nomor_rekening' => ['nullable', 'string', 'max:50'],
             'nama_bank' => ['nullable', 'string', 'max:50', Rule::in($bankDiizinkan)],
+            'periode_mulai' => ['nullable', 'date'],
+            'periode_selesai' => ['nullable', 'date', 'after_or_equal:periode_mulai'],
             'aktif' => ['sometimes', 'boolean'],
         ];
     }

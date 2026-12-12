@@ -66,6 +66,7 @@ Route::middleware('auth')->group(function () {
         Route::get('sumber-dana', [SumberDanaController::class, 'index'])->name('sumber-dana.index');
         Route::get('sumber-dana/{sumber_dana}', [SumberDanaController::class, 'show'])->name('sumber-dana.show');
         Route::get('kas-masuk', [KasMasukController::class, 'index'])->name('kas-masuk.index');
+        Route::get('kas-masuk/{kas_masuk}/bukti-transfer', [KasMasukController::class, 'downloadBuktiTransfer'])->name('kas-masuk.bukti-transfer');
         Route::get('kas-masuk/{kas_masuk}', [KasMasukController::class, 'show'])->name('kas-masuk.show');
         Route::get('kas-keluar', [KasKeluarController::class, 'index'])->name('kas-keluar.index');
         Route::get('kas-keluar/{kas_keluar}/bukti', [KasKeluarController::class, 'downloadBukti'])->name('kas-keluar.bukti');

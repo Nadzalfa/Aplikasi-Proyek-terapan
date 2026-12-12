@@ -28,12 +28,24 @@ class SumberDanaController extends Controller
 
     public function store(SimpanSumberDanaRequest $request, LogAktivitasService $log, KasMasukService $kasMasuk)
     {
-        $sumberDana = SumberDana::create($request->validated());
+        $data = $request->validated();
+        $pathBukti = null;
+        if (($data['metode_pembayaran'] ?? 'Cash') === 'Transfer' && $request->hasFile('bukti_transfer')) {
+            $pathBukti = $request->file('bukti_transfer')->store('bukti-transfer', 'local');
+        }
+        $sumberDana = SumberDana::create([
+            ...$data,
+            'bukti_transfer' => $pathBukti,
+        ]);
         $kasMasuk->simpan([
             'jenis_sumber' => $sumberDana->jenis,
             'sumber_dana_id' => $sumberDana->id,
             'tanggal' => $sumberDana->tanggal->toDateString(),
             'nominal' => $sumberDana->nominal,
+            'metode_pembayaran' => $sumberDana->metode_pembayaran,
+            'nama_bank' => $sumberDana->nama_bank,
+            'nomor_rekening' => $sumberDana->nomor_rekening,
+            'bukti_transfer' => $pathBukti,
             'keterangan' => 'Kas masuk otomatis dari master sumber dana ' . $sumberDana->nama,
         ]);
         $log->catat('MENAMBAH', 'Sumber Dana', $sumberDana->id, 'Menambah sumber dana ' . $sumberDana->nama);
@@ -47,7 +59,17 @@ class SumberDanaController extends Controller
 
     public function update(SimpanSumberDanaRequest $request, SumberDana $sumber_dana, LogAktivitasService $log)
     {
-        $sumber_dana->update($request->validated());
+        $data = $request->validated();
+        if (($data['metode_pembayaran'] ?? 'Cash') === 'Transfer' && $request->hasFile('bukti_transfer')) {
+            $data['bukti_transfer'] = $request->file('bukti_transfer')->store('bukti-transfer', 'local');
+        } elseif (($data['metode_pembayaran'] ?? 'Cash') === 'Cash') {
+            $data['bukti_transfer'] = null;
+            $data['nama_bank'] = null;
+            $data['nomor_rekening'] = null;
+        } else {
+            unset($data['bukti_transfer']);
+        }
+        $sumber_dana->update($data);
         $log->catat('MEMPERBARUI', 'Sumber Dana', $sumber_dana->id, 'Memperbarui sumber dana ' . $sumber_dana->nama);
         return redirect()->route('sumber-dana.index')->with('berhasil', 'Sumber dana berhasil diperbarui.');
     }

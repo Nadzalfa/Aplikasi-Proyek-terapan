@@ -26,6 +26,8 @@ class ImporDataController extends Controller
             'Alamat',
             'Nama Wali',
             'Nomor Telepon',
+            'Periode Mulai',
+            'Periode Selesai',
         ]), 'template-impor-siswa.xlsx');
     }
 
@@ -36,6 +38,8 @@ class ImporDataController extends Controller
             'Jabatan',
             'Nama Bank',
             'Nomor Rekening',
+            'Periode Mulai',
+            'Periode Selesai',
         ]), 'template-impor-guru.xlsx');
     }
 

@@ -32,6 +32,10 @@ class SimpanKasMasukRequest extends FormRequest
             'sumber_dana_id' => ['required_unless:jenis_sumber,SPP', 'nullable', 'exists:sumber_dana,id'],
             'tanggal' => ['required', 'date'],
             'nominal' => ['required_unless:jenis_sumber,SPP', 'nullable', 'numeric', 'gt:0'],
+            'metode_pembayaran' => ['nullable', 'in:Cash,Transfer'],
+            'nama_bank' => ['nullable', 'string', 'max:100'],
+            'nomor_rekening' => ['nullable', 'string', 'max:50'],
+            'bukti_transfer' => ['required_if:metode_pembayaran,Transfer', 'nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
             'keterangan' => ['nullable', 'string', 'max:255'],
         ];
     }

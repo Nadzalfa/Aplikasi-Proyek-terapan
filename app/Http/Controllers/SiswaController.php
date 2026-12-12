@@ -91,7 +91,7 @@ class SiswaController extends Controller
         }
 
         return response()->json([
-            'nominal_spp' => $siswa->nominal_spp,
+            'nominal_spp' => $siswa->nominal_spp !== null ? (float) $siswa->nominal_spp : null,
             'tagihan' => $this->tagihanSpp($siswa)
                 ->where('status', '!=', 'Lunas')
                 ->map(fn ($item) => ['periode' => $item['periode'], 'label' => $item['label']])
@@ -153,7 +153,9 @@ class SiswaController extends Controller
     public function edit(Siswa $siswa) { return view('siswa.edit', compact('siswa')); }
     public function update(SimpanSiswaRequest $request, Siswa $siswa, LogAktivitasService $log)
     {
-        $siswa->update($request->validated());
+        $data = $request->validated();
+        $data['nominal_spp'] = NominalSppJenjang::where('jenjang', $data['jenjang'])->value('nominal_spp');
+        $siswa->update($data);
         $log->catat('MEMPERBARUI', 'Siswa', $siswa->id, 'Memperbarui data siswa ' . $siswa->nama);
         return redirect()->route('siswa.index')->with('berhasil', 'Data siswa berhasil diperbarui.');
     }

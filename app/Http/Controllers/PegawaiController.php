@@ -26,6 +26,7 @@ class PegawaiController extends Controller
     public function store(SimpanPegawaiRequest $request, LogAktivitasService $log)
     {
         $data = $request->validated();
+        $data['periode_mulai'] ??= now()->startOfYear()->toDateString();
         $pegawai = Pegawai::create([
             ...$data,
             'nip' => $this->nomorInduk->berikutnya($data['jabatan']),
@@ -48,10 +49,15 @@ class PegawaiController extends Controller
     public function update(SimpanPegawaiRequest $request, Pegawai $pegawai, LogAktivitasService $log)
     {
         $data = $request->validated();
+        $data['periode_mulai'] ??= $pegawai->periode_mulai?->toDateString() ?? now()->startOfYear()->toDateString();
         if ($data['jabatan'] !== $pegawai->jabatan) {
             $data['nip'] = $this->nomorInduk->berikutnya($data['jabatan']);
         }
         $pegawai->update($data);
+        $pegawai->komponenGaji()->update([
+            'berlaku_mulai' => $pegawai->periode_mulai?->toDateString(),
+            'berlaku_selesai' => $pegawai->periode_selesai?->toDateString(),
+        ]);
         $log->catat('MEMPERBARUI', 'Pegawai', $pegawai->id, 'Memperbarui pegawai ' . $pegawai->nama);
         return redirect()->route('pegawai.index')->with('berhasil', 'Data pegawai berhasil diperbarui.');
     }

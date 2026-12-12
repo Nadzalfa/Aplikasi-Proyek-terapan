@@ -19,8 +19,16 @@ class KasMasukService
 
     public function simpan(array $data, ?int $penggunaId = null): KasMasuk
     {
-        if ((float) $data['nominal'] <= 0) {
+        if ($data['jenis_sumber'] !== 'SPP' && (float) ($data['nominal'] ?? 0) <= 0) {
             throw new InvalidArgumentException('Nominal kas masuk harus lebih besar dari nol.');
+        }
+        $pathBukti = null;
+        if (($data['metode_pembayaran'] ?? 'Cash') === 'Transfer') {
+            if (isset($data['bukti_transfer']) && $data['bukti_transfer'] instanceof \Illuminate\Http\UploadedFile) {
+                $pathBukti = $data['bukti_transfer']->store('bukti-transfer', 'local');
+            } elseif (is_string($data['bukti_transfer'] ?? null)) {
+                $pathBukti = $data['bukti_transfer'];
+            }
         }
         $penggunaId ??= auth()->id();
         if ($penggunaId === null) {
@@ -38,7 +46,7 @@ class KasMasukService
             }
         }
 
-        return DB::transaction(function () use ($data, $sumberDana, $penggunaId) {
+        return DB::transaction(function () use ($data, $sumberDana, $penggunaId, $pathBukti) {
             $kas = Akun::where('kode', '1001')->lockForUpdate()->firstOrFail();
             $siswa = null;
 
@@ -47,6 +55,9 @@ class KasMasukService
                 if (!$siswa->aktif) {
                     throw new InvalidArgumentException('Pembayaran SPP hanya dapat dicatat untuk siswa aktif.');
                 }
+                $nominalSpp = $siswa->nominal_spp !== null
+                    ? (float) $siswa->nominal_spp
+                    : (float) ($data['nominal'] ?? 0);
 
                 $periodeSpp = Carbon::parse($data['periode_spp'])->startOfMonth();
                 $sudahDibayarBulanIni = KasMasuk::where('jenis_sumber', 'SPP')
@@ -82,14 +93,23 @@ class KasMasukService
                 'jenis_sumber' => $data['jenis_sumber'],
                 'jenjang' => $siswa?->jenjang,
                 'siswa_id' => $data['jenis_sumber'] === 'SPP' ? $data['siswa_id'] : null,
-                'periode_spp' => $data['jenis_sumber'] === 'SPP' ? $periodeSpp : null,
                 'sumber_dana_id' => $data['jenis_sumber'] === 'SPP' ? null : ($data['sumber_dana_id'] ?? null),
                 'nama_sumber' => $data['jenis_sumber'] === 'SPP' ? null : $sumberDana->nama,
                 'tanggal' => $data['tanggal'],
-                'nominal' => $data['nominal'],
+                'nominal' => $data['jenis_sumber'] === 'SPP' ? $nominalSpp : $data['nominal'],
                 'keterangan' => $data['keterangan'] ?? null,
+                'metode_pembayaran' => $data['metode_pembayaran'] ?? 'Cash',
+                'nama_bank' => ($data['metode_pembayaran'] ?? 'Cash') === 'Transfer' ? ($data['nama_bank'] ?? null) : null,
+                'nomor_rekening' => ($data['metode_pembayaran'] ?? 'Cash') === 'Transfer' ? ($data['nomor_rekening'] ?? null) : null,
+                'bukti_transfer' => $pathBukti,
                 'dibuat_oleh' => $penggunaId,
             ]);
+            if ($data['jenis_sumber'] === 'SPP') {
+                DB::table('kas_masuk')
+                    ->where('id', $kasMasuk->id)
+                    ->update(['periode_spp' => $periodeSpp->toDateString()]);
+                $kasMasuk->periode_spp = $periodeSpp;
+            }
 
             $kodePendapatan = match ($data['jenis_sumber']) {
                 'SPP' => '4001',
@@ -103,8 +123,8 @@ class KasMasukService
                 KasMasuk::class,
                 $kasMasuk->id,
                 [
-                    ['akun_id' => $kas->id, 'debit' => $data['nominal'], 'kredit' => 0],
-                    ['akun_id' => $pendapatan->id, 'debit' => 0, 'kredit' => $data['nominal']],
+                    ['akun_id' => $kas->id, 'debit' => $kasMasuk->nominal, 'kredit' => 0],
+                    ['akun_id' => $pendapatan->id, 'debit' => 0, 'kredit' => $kasMasuk->nominal],
                 ],
                 $penggunaId
             );

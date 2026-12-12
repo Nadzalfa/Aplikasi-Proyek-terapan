@@ -39,7 +39,7 @@
                             <a class="btn btn-secondary" href="{{ route('data-spp.show', $item) }}">Detail</a>
                             @role('Admin Keuangan')
                                 @if($item->dapatBayarSpp())
-                                    <a class="btn btn-primary" href="{{ route('kas-masuk.create', ['jenis_sumber' => 'SPP', 'siswa_id' => $item->id]) }}">Bayar</a>
+                                    <a class="btn btn-primary" href="{!! route('kas-masuk.create', ['jenis_sumber' => 'SPP', 'siswa_id' => $item->id]) !!}">Bayar</a>
                                 @else
                                     <button class="btn btn-primary" type="button" disabled title="Siswa belum memenuhi syarat pembayaran SPP.">Bayar</button>
                                 @endif

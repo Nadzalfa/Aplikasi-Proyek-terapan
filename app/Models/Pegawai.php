@@ -7,10 +7,14 @@ use Illuminate\Database\Eloquent\Model;
 class Pegawai extends Model
 {
     protected $table = 'pegawai';
-    protected $fillable = ['nip', 'nama', 'jabatan', 'nomor_rekening', 'nama_bank', 'aktif'];
+    protected $fillable = ['nip', 'nama', 'jabatan', 'nomor_rekening', 'nama_bank', 'periode_mulai', 'periode_selesai', 'aktif'];
     protected function casts(): array
     {
-        return ['aktif' => 'boolean'];
+        return [
+            'aktif' => 'boolean',
+            'periode_mulai' => 'date',
+            'periode_selesai' => 'date',
+        ];
     }
     public function komponenGaji()
     {

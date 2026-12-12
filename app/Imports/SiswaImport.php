@@ -53,6 +53,8 @@ class SiswaImport implements ToCollection, WithHeadingRow
                 'alamat' => ['nullable', 'string', 'max:255'],
                 'nama_wali' => ['nullable', 'string', 'max:255'],
                 'nomor_telepon' => ['nullable', 'string', 'max:15', 'regex:/^[0-9]+$/'],
+                'periode_mulai' => ['nullable', 'date'],
+                'periode_selesai' => ['nullable', 'date', 'after_or_equal:periode_mulai'],
             ]);
 
             if ($validator->fails()) {
@@ -89,6 +91,8 @@ class SiswaImport implements ToCollection, WithHeadingRow
             Siswa::create([
                 ...$data,
                 'nominal_spp' => $nominalSppPerJenjang->get($data['jenjang']),
+                'periode_mulai' => $data['periode_mulai'] ?? now()->startOfYear()->toDateString(),
+                'periode_selesai' => $data['periode_selesai'] ?? now()->addYear()->endOfYear()->toDateString(),
                 'aktif' => true,
             ]);
         }
@@ -108,7 +112,7 @@ class SiswaImport implements ToCollection, WithHeadingRow
     private function normalisasi(array $row): array
     {
         $hasil = [];
-        foreach (['nis', 'nama', 'jenjang', 'kelas', 'jenis_kelamin', 'alamat', 'nama_wali', 'nomor_telepon'] as $kolom) {
+        foreach (['nis', 'nama', 'jenjang', 'kelas', 'jenis_kelamin', 'alamat', 'nama_wali', 'nomor_telepon', 'periode_mulai', 'periode_selesai'] as $kolom) {
             $nilai = $row[$kolom] ?? null;
             $hasil[$kolom] = is_scalar($nilai) ? trim((string) $nilai) : null;
             if ($hasil[$kolom] === '') {

@@ -46,6 +46,14 @@ class KasMasukController extends Controller
         }
     }
     public function show(KasMasuk $kas_masuk) { return view('kas-masuk.show', ['kasMasuk' => $kas_masuk->load('siswa', 'pembuat')]); }
+    public function downloadBuktiTransfer(KasMasuk $kas_masuk)
+    {
+        if (!$kas_masuk->bukti_transfer) {
+            abort(404);
+        }
+
+        return \Illuminate\Support\Facades\Storage::disk('local')->download($kas_masuk->bukti_transfer);
+    }
     public function destroy(KasMasuk $kas_masuk)
     {
         if ($kas_masuk->dibatalkan_pada) {
