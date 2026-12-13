@@ -1822,6 +1822,35 @@ class BisnisTahapDuaTest extends TestCase
         );
     }
 
+    public function test_sumber_dana_dibatalkan_jika_pencatatan_kas_masuk_gagal(): void
+    {
+        $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
+        $this->actingAs($admin);
+        $this->mock(KasMasukService::class, function ($mock): void {
+            $mock->shouldReceive('simpan')
+                ->once()
+                ->andThrow(new \RuntimeException('Kas masuk gagal.'));
+        });
+        $this->withoutExceptionHandling();
+
+        try {
+            $this->post(route('sumber-dana.store'), [
+                'jenis' => 'Donatur',
+                'nama' => 'Donatur dengan Kas Gagal',
+                'tanggal' => '2026-12-13',
+                'nominal' => 1000000,
+            ]);
+            $this->fail('Exception pencatatan Kas Masuk seharusnya diteruskan.');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('Kas masuk gagal.', $exception->getMessage());
+        }
+
+        $this->assertDatabaseMissing('sumber_dana', [
+            'jenis' => 'Donatur',
+            'nama' => 'Donatur dengan Kas Gagal',
+        ]);
+    }
+
     public function test_sumber_dana_transfer_menyimpan_bukti_di_kas_masuk_otomatis(): void
     {
         Storage::fake('local');
