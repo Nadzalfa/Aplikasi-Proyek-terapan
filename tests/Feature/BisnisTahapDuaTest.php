@@ -874,6 +874,21 @@ class BisnisTahapDuaTest extends TestCase
         ]);
     }
 
+    public function test_filter_siswa_pada_halaman_spp_menggunakan_dropdown_yang_dapat_dicari(): void
+    {
+        $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
+        $siswa = Siswa::firstOrFail();
+
+        $this->actingAs($admin)
+            ->get(route('data-spp.index'))
+            ->assertOk()
+            ->assertSee('role="combobox"', false)
+            ->assertSee('Cari berdasarkan NIS atau nama siswa')
+            ->assertSee('name="siswa_id"', false)
+            ->assertSee('Semua Siswa')
+            ->assertSee($siswa->nis . ' - ' . $siswa->nama);
+    }
+
     public function test_pembayaran_spp_dapat_dicatat_dengan_nominal_keterangan_dan_jenjang_siswa(): void
     {
         $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
@@ -1058,7 +1073,8 @@ class BisnisTahapDuaTest extends TestCase
         ]);
         $this->get(route('data-spp.index', ['siswa_id' => $siswa->id]))
             ->assertOk()
-            ->assertSee('onchange="this.form.submit()"', false)
+            ->assertSee('role="combobox"', false)
+            ->assertSee('$el.closest(\'form\').submit()', false)
             ->assertSee($siswa->nama)
             ->assertSee(route('data-spp.show', $siswa), false)
             ->assertSee(route('kas-masuk.create', ['jenis_sumber' => 'SPP', 'siswa_id' => $siswa->id]), false)

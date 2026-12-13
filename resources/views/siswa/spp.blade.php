@@ -16,8 +16,77 @@
         </form>
     </section>
 @endrole
+@php
+    $selectedSiswa = $siswa->firstWhere('id', request('siswa_id'));
+    $siswaOptions = $siswa->map(fn ($item) => [
+        'id' => (string) $item->id,
+        'label' => $item->nis . ' - ' . $item->nama,
+    ])->prepend(['id' => '', 'label' => 'Semua Siswa'])->values();
+@endphp
 <form class="filter-bar card card-pad" method="GET">
-    <label class="field">Siswa<select name="siswa_id" onchange="this.form.submit()"><option value="">Semua Siswa</option>@foreach($siswa as $item)<option value="{{ $item->id }}" {{ (string) request('siswa_id')===(string) $item->id?'selected':'' }}>{{ $item->nis }} - {{ $item->nama }}</option>@endforeach</select></label>
+    <div
+        class="field spp-student-picker"
+        x-data="{
+            open: false,
+            search: '',
+            selectedId: @js((string) request('siswa_id', '')),
+            selectedLabel: @js($selectedSiswa ? $selectedSiswa->nis . ' - ' . $selectedSiswa->nama : 'Semua Siswa'),
+            students: @js($siswaOptions)
+        }"
+        @click.outside="open = false"
+    >
+        <label for="spp-student-search">Siswa</label>
+        <input
+            id="spp-student-search"
+            class="spp-student-picker-input"
+            type="text"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-controls="spp-student-options"
+            :aria-expanded="open.toString()"
+            :value="open ? search : selectedLabel"
+            placeholder="Cari berdasarkan NIS atau nama siswa"
+            autocomplete="off"
+            @focus="open = true; search = ''"
+            @click="open = true; search = ''"
+            @input="open = true; search = $event.target.value"
+            @keydown.escape="open = false"
+            @keydown.enter.prevent="
+                const matches = students.filter(student => student.label.toLowerCase().includes(search.toLowerCase()));
+                if (matches.length) {
+                    selectedId = matches[0].id;
+                    selectedLabel = matches[0].label;
+                    open = false;
+                    $nextTick(() => $el.closest('form').submit());
+                }
+            "
+        >
+        <input type="hidden" name="siswa_id" :value="selectedId">
+        <div class="spp-student-picker-menu" id="spp-student-options" role="listbox" x-show="open" x-cloak>
+            <template
+                x-for="student in students.filter(student => student.label.toLowerCase().includes(search.toLowerCase()))"
+                :key="student.id"
+            >
+                <button
+                    class="spp-student-picker-option"
+                    type="button"
+                    role="option"
+                    :aria-selected="(selectedId === student.id).toString()"
+                    x-text="student.label"
+                    @click="
+                        selectedId = student.id;
+                        selectedLabel = student.label;
+                        search = '';
+                        open = false;
+                        $nextTick(() => $el.closest('form').submit());
+                    "
+                ></button>
+            </template>
+            <p class="spp-student-picker-empty" x-show="students.filter(student => student.label.toLowerCase().includes(search.toLowerCase())).length === 0">
+                Siswa tidak ditemukan.
+            </p>
+        </div>
+    </div>
     <label class="field">Jenjang<select name="jenjang"><option value="">Semua Jenjang</option>@foreach(['SDLB','SMPLB','SMALB'] as $jenjang)<option value="{{ $jenjang }}" {{ request('jenjang')===$jenjang?'selected':'' }}>{{ $jenjang }}</option>@endforeach</select></label>
     <button class="btn btn-primary">Filter</button>
 </form>

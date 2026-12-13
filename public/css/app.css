@@ -85,6 +85,13 @@ tr:hover td { background:#fbfcfd; }
 .login-brand p { margin:0;color:#64748b;font-size:14px; }
 .filter-bar { display:flex;gap:10px;align-items:end;margin-bottom:14px;flex-wrap:wrap; }
 .filter-bar .field { flex:1 1 180px;min-width:0; }
+.spp-student-picker { position:relative; }
+.spp-student-picker-input { cursor:text; }
+.spp-student-picker-menu { position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:20;max-height:240px;overflow-y:auto;padding:4px;background:#fff;border:1px solid #cbd5dc;border-radius:8px;box-shadow:0 8px 20px rgba(23,50,77,.14); }
+.spp-student-picker-option { display:block;width:100%;padding:9px 10px;text-align:left;background:transparent;border:0;border-radius:6px;color:inherit;font:inherit;cursor:pointer; }
+.spp-student-picker-option:hover,.spp-student-picker-option:focus-visible { background:#edf2f5;outline:none; }
+.spp-student-picker-empty { margin:0;padding:9px 10px;color:#64748b;font-size:13px;font-weight:400; }
+.spp-student-picker [x-cloak] { display:none !important; }
 .two-col { display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:14px; }
 .two-col > * { min-width:0; }
 .two-col canvas { display:block;max-width:100%; }
