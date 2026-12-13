@@ -1791,6 +1791,37 @@ class BisnisTahapDuaTest extends TestCase
         ]);
     }
 
+    public function test_sumber_dana_dengan_nama_sama_dapat_dicatat_pada_bulan_berbeda(): void
+    {
+        $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
+        $this->actingAs($admin);
+
+        foreach ([
+            ['tanggal' => '2026-11-29', 'nominal' => 5000000],
+            ['tanggal' => '2026-12-01', 'nominal' => 7000000],
+        ] as $transaksi) {
+            $this->post(route('sumber-dana.store'), [
+                'jenis' => 'Donatur',
+                'nama' => 'Yayasan Donatur Berulang',
+                'tanggal' => $transaksi['tanggal'],
+                'nominal' => $transaksi['nominal'],
+            ])->assertRedirect(route('sumber-dana.index'));
+        }
+
+        $this->assertSame(
+            2,
+            SumberDana::where('jenis', 'Donatur')
+                ->where('nama', 'Yayasan Donatur Berulang')
+                ->count()
+        );
+        $this->assertSame(
+            2,
+            KasMasuk::where('jenis_sumber', 'Donatur')
+                ->where('nama_sumber', 'Yayasan Donatur Berulang')
+                ->count()
+        );
+    }
+
     public function test_sumber_dana_transfer_menyimpan_bukti_di_kas_masuk_otomatis(): void
     {
         Storage::fake('local');
