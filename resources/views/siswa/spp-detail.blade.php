@@ -38,7 +38,14 @@
         @endif
     </div>
 
-    <div class="card table-wrap">
+    <form
+        method="POST"
+        action="{{ route('data-spp.bulk-payment', ['siswa' => $siswa, 'tahun' => $riwayatSpp['tahun']]) }}"
+        enctype="multipart/form-data"
+        x-data="{ metodePembayaran: @js(old('metode_pembayaran', 'Cash')) }"
+    >
+        @csrf
+        <div class="card table-wrap">
         <table>
             <thead><tr><th>Periode SPP</th><th>Status</th><th>Tanggal Bayar</th><th>Nominal</th><th>Metode</th><th>Bukti</th><th>Aksi</th></tr></thead>
             <tbody>
@@ -59,6 +66,10 @@
                         <td>
                             @if($tagihan['status'] === 'Tunggakan' && auth()->user()->hasRole('Admin Keuangan') && $siswa->aktif)
                                 @if($siswa->dapatBayarSpp() || $siswa->masaAktifBerakhir())
+                                    <label class="spp-month-choice">
+                                        <input type="checkbox" name="periode_spp[]" value="{{ $tagihan['periode'] }}" {{ in_array($tagihan['periode'], (array) old('periode_spp', []), true) ? 'checked' : '' }}>
+                                        Pilih
+                                    </label>
                                     <a class="btn btn-primary" href="{!! route('kas-masuk.create', ['jenis_sumber' => 'SPP', 'siswa_id' => $siswa->id, 'periode_spp' => $tagihan['periode']]) !!}">Bayar</a>
                                 @else
                                     -
@@ -72,6 +83,36 @@
                 @if($riwayatSpp['tagihan']->isEmpty())<tr><td colspan="7" class="empty">Periode siswa belum diatur atau belum ada periode SPP.</td></tr>@endif
             </tbody>
         </table>
-    </div>
+        </div>
+        @if($riwayatSpp['tunggakan']->isNotEmpty() && auth()->user()->hasRole('Admin Keuangan') && $siswa->aktif && ($siswa->dapatBayarSpp() || $siswa->masaAktifBerakhir()))
+            <section class="card card-pad spp-bulk-payment">
+                <div>
+                    <strong>Bayar beberapa bulan sekaligus</strong>
+                    <p>Setiap bulan dicatat sebagai transaksi terpisah. Untuk transfer, satu bukti digunakan untuk semua bulan yang dipilih.</p>
+                </div>
+                <div class="spp-bulk-payment-fields">
+                    <label class="field">Tanggal Pembayaran
+                        <input type="date" name="tanggal" value="{{ old('tanggal', now()->toDateString()) }}" required>
+                    </label>
+                    <label class="field">Metode Pembayaran
+                        <select name="metode_pembayaran" x-model="metodePembayaran" required>
+                            <option value="Cash">Cash</option>
+                            <option value="Transfer">Transfer</option>
+                        </select>
+                    </label>
+                    <template x-if="metodePembayaran === 'Transfer'">
+                        <label class="field">Bukti Transfer
+                            <input type="file" name="bukti_transfer" accept=".jpg,.jpeg,.png,.pdf" required>
+                            <small>Format JPG, PNG, atau PDF; maksimal 5 MB.</small>
+                        </label>
+                    </template>
+                </div>
+                <div class="spp-bulk-payment-actions">
+                    <span>Pilih satu atau beberapa bulan tunggakan di kolom Aksi.</span>
+                    <button class="btn btn-primary" type="submit">Bayar Bulan Terpilih</button>
+                </div>
+            </section>
+        @endif
+    </form>
 </section>
 @endsection

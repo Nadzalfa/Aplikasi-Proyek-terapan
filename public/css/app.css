@@ -80,6 +80,13 @@ tr:hover td { background:#fbfcfd; }
 .spp-student-picker-option:hover,.spp-student-picker-option:focus-visible { background:#edf2f5;outline:none; }
 .spp-student-picker-empty { margin:0;padding:9px 10px;color:#64748b;font-size:13px;font-weight:400; }
 .spp-student-picker [x-cloak] { display:none !important; }
+.spp-month-choice { display:inline-flex;align-items:center;gap:5px;margin-right:8px;font-size:12px;font-weight:650;white-space:nowrap; }
+.spp-month-choice input { width:16px;height:16px;margin:0; }
+.spp-bulk-payment { margin-top:12px; }
+.spp-bulk-payment > div:first-child p { margin:5px 0 0;color:#64748b;font-size:13px; }
+.spp-bulk-payment-fields { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px; }
+.spp-bulk-payment-actions { display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px; }
+.spp-bulk-payment-actions span { color:#64748b;font-size:13px; }
 .two-col { display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:14px; }
 .two-col > * { min-width:0; }
 .two-col canvas { display:block;max-width:100%; }
@@ -131,6 +138,8 @@ tr:hover td { background:#fbfcfd; }
     .bulk-payment-method,.bulk-payment-proof { flex:1 1 100%; }
     .bulk-payment-actions { width:100%;margin-left:0; }
     .bulk-payment-actions .btn { flex:1; }
+    .spp-bulk-payment-fields { grid-template-columns:1fr; }
+    .spp-bulk-payment-actions { align-items:stretch;flex-direction:column; }
     .field.full { grid-column:auto; }
     .filter-bar .field { flex-basis:100%; }
     .filter-bar .btn { width:100%; }

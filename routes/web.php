@@ -28,6 +28,7 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('role:Admin Keuangan')->group(function () {
         Route::post('data-spp/nominal', [SiswaController::class, 'updateNominalSpp'])->name('data-spp.nominal.update');
+        Route::post('data-spp/{siswa}/bulk-payment', [KasMasukController::class, 'storeBulkSpp'])->name('data-spp.bulk-payment');
         Route::get('kas-masuk/spp-info/{siswa}', [SiswaController::class, 'sppInfo'])->name('kas-masuk.spp-info');
         Route::get('siswa/template-import', [ImporDataController::class, 'templateSiswa'])->name('siswa.template');
         Route::post('siswa/import', [ImporDataController::class, 'siswa'])->name('siswa.import');

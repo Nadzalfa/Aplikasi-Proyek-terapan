@@ -52,6 +52,48 @@ class KasMasukController extends Controller
             return back()->withInput()->withErrors(['nominal' => $e->getMessage()]);
         }
     }
+    public function storeBulkSpp(\Illuminate\Http\Request $request, Siswa $siswa, KasMasukService $service)
+    {
+        $data = $request->validate([
+            'periode_spp' => ['required', 'array', 'min:1'],
+            'periode_spp.*' => ['required', 'date_format:Y-m-d', 'distinct'],
+            'tanggal' => ['required', 'date'],
+            'metode_pembayaran' => ['required', 'in:Cash,Transfer'],
+            'bukti_transfer' => ['required_if:metode_pembayaran,Transfer', 'nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'tahun' => ['nullable', 'integer', 'min:1900', 'max:2100'],
+        ]);
+
+        $periodeTunggakan = $siswa->tagihanSpp()
+            ->where('status', 'Tunggakan')
+            ->pluck('periode')
+            ->all();
+
+        if (!$siswa->aktif || !$siswa->memilikiTagihanSppBelumLunas() || array_diff($data['periode_spp'], $periodeTunggakan)) {
+            return back()
+                ->withInput()
+                ->withErrors(['periode_spp' => 'Pilih hanya bulan tunggakan yang belum dibayar untuk siswa ini.']);
+        }
+
+        try {
+            $transaksi = $service->simpanBanyakSpp([
+                'jenis_sumber' => 'SPP',
+                'siswa_id' => $siswa->id,
+                'periode_spp' => $data['periode_spp'],
+                'tanggal' => $data['tanggal'],
+                'nominal' => (float) $siswa->nominal_spp,
+                'metode_pembayaran' => $data['metode_pembayaran'],
+                'bukti_transfer' => $data['bukti_transfer'] ?? null,
+            ], auth()->id());
+        } catch (\InvalidArgumentException $exception) {
+            return back()->withInput()->withErrors(['periode_spp' => $exception->getMessage()]);
+        }
+
+        $tahun = $data['tahun'] ?? (int) substr($data['periode_spp'][0], 0, 4);
+
+        return redirect()
+            ->route('data-spp.show', ['siswa' => $siswa, 'tahun' => $tahun])
+            ->with('berhasil', 'Pembayaran SPP untuk ' . count($transaksi) . ' bulan berhasil dicatat.');
+    }
     public function show(KasMasuk $kas_masuk) { return view('kas-masuk.show', ['kasMasuk' => $kas_masuk->load('siswa', 'pembuat')]); }
     public function downloadBuktiTransfer(KasMasuk $kas_masuk)
     {

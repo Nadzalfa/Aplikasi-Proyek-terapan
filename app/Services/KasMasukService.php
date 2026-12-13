@@ -6,10 +6,14 @@ use App\Models\Akun;
 use App\Models\KasMasuk;
 use App\Models\Siswa;
 use App\Models\SumberDana;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use RuntimeException;
+use Throwable;
 
 class KasMasukService
 {
@@ -17,6 +21,51 @@ class KasMasukService
         private PencatatanJurnalService $jurnal,
         private LogAktivitasService $log
     ) {}
+
+    public function simpanBanyakSpp(array $data, ?int $penggunaId = null): array
+    {
+        $penggunaId ??= auth()->id();
+        if ($penggunaId === null) {
+            throw new InvalidArgumentException('Pengguna pencatat kas masuk wajib tersedia.');
+        }
+
+        $pathBukti = null;
+        $buktiDisimpan = false;
+        $buktiTransfer = $data['bukti_transfer'] ?? null;
+        if (($data['metode_pembayaran'] ?? 'Cash') === 'Transfer') {
+            if ($buktiTransfer instanceof UploadedFile) {
+                $pathBukti = $buktiTransfer->store('bukti-transfer', 'local');
+                if (!is_string($pathBukti)) {
+                    throw new RuntimeException('Bukti transfer gagal disimpan.');
+                }
+                $buktiDisimpan = true;
+            } elseif (is_string($buktiTransfer)) {
+                $pathBukti = $buktiTransfer;
+            }
+        }
+
+        try {
+            return DB::transaction(function () use ($data, $penggunaId, $pathBukti) {
+                $transaksi = [];
+                foreach ($data['periode_spp'] as $periode) {
+                    $transaksi[] = $this->simpan([
+                        ...$data,
+                        'jenis_sumber' => 'SPP',
+                        'periode_spp' => $periode,
+                        'bukti_transfer' => $pathBukti,
+                    ], $penggunaId);
+                }
+
+                return $transaksi;
+            });
+        } catch (Throwable $exception) {
+            if ($buktiDisimpan && !Storage::disk('local')->delete($pathBukti)) {
+                report(new RuntimeException('Bukti transfer gagal dibersihkan setelah pembayaran SPP massal gagal.'));
+            }
+
+            throw $exception;
+        }
+    }
 
     public function simpan(array $data, ?int $penggunaId = null): KasMasuk
     {

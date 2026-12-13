@@ -970,6 +970,8 @@ class BisnisTahapDuaTest extends TestCase
         $this->actingAs($admin)
             ->get(route('data-spp.show', $siswa))
             ->assertOk()
+            ->assertSee('name="periode_spp[]"', false)
+            ->assertSee('Bayar Bulan Terpilih')
             ->assertSee($bayarBulanAgustus, false);
 
         $this->get($bayarBulanAgustus)
@@ -977,6 +979,58 @@ class BisnisTahapDuaTest extends TestCase
             ->assertSee("requestedPeriodeSpp: '2026-08-01'", false)
             ->assertSee('jenis===\'SPP\' && periodeSppTerkunci', false)
             ->assertSee('name="periode_spp" x-model="periodeSpp"', false);
+    }
+
+    public function test_tunggakan_spp_bisa_dibayar_sekaligus_dengan_bukti_transfer_yang_sama(): void
+    {
+        Storage::fake('local');
+        $this->travelTo(Carbon::parse('2026-12-13'));
+        $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
+        $siswa = Siswa::firstOrFail();
+        $siswa->update([
+            'periode_mulai' => '2026-10-01',
+            'periode_selesai' => '2026-12-31',
+            'nominal_spp' => 625000,
+        ]);
+        $payload = [
+            'periode_spp' => ['2026-10-01', '2026-11-01'],
+            'tanggal' => '2026-12-13',
+            'metode_pembayaran' => 'Transfer',
+            'bukti_transfer' => UploadedFile::fake()->create('bukti-spp.pdf', 100, 'application/pdf'),
+        ];
+
+        $this->actingAs($admin)
+            ->post(route('data-spp.bulk-payment', ['siswa' => $siswa, 'tahun' => 2026]), $payload)
+            ->assertRedirect(route('data-spp.show', ['siswa' => $siswa, 'tahun' => 2026]))
+            ->assertSessionHas('berhasil', 'Pembayaran SPP untuk 2 bulan berhasil dicatat.');
+
+        $transaksi = KasMasuk::where('siswa_id', $siswa->id)
+            ->where('jenis_sumber', 'SPP')
+            ->orderBy('periode_spp')
+            ->get();
+        $this->assertCount(2, $transaksi);
+        $this->assertSame(
+            ['2026-10-01', '2026-11-01'],
+            $transaksi->map(fn ($item) => $item->periode_spp->toDateString())->all()
+        );
+        $this->assertSame('Transfer', $transaksi[0]->metode_pembayaran);
+        $this->assertSame($transaksi[0]->bukti_transfer, $transaksi[1]->bukti_transfer);
+        Storage::disk('local')->assertExists($transaksi[0]->bukti_transfer);
+        $this->assertSame(
+            2,
+            JurnalUmum::where('referensi_tipe', KasMasuk::class)
+                ->whereIn('referensi_id', $transaksi->pluck('id'))
+                ->count()
+        );
+
+        $this->from(route('data-spp.show', ['siswa' => $siswa, 'tahun' => 2026]))
+            ->post(route('data-spp.bulk-payment', ['siswa' => $siswa, 'tahun' => 2026]), [
+                ...$payload,
+                'bukti_transfer' => UploadedFile::fake()->create('bukti-spp-ulang.pdf', 100, 'application/pdf'),
+            ])
+            ->assertRedirect()
+            ->assertSessionHasErrors('periode_spp');
+        $this->assertSame(2, KasMasuk::where('siswa_id', $siswa->id)->where('jenis_sumber', 'SPP')->count());
     }
 
     public function test_pembayaran_transfer_wajib_memiliki_bukti_dan_bukti_dapat_diunduh(): void
