@@ -44,8 +44,9 @@ class PegawaiImport implements ToCollection, WithHeadingRow
             $validator = Validator::make($data, [
                 'nama' => ['required', 'string', 'max:255'],
                 'jabatan' => ['required', Rule::in(array_keys(NomorIndukPegawaiService::PREFIX_NIP))],
-                'nama_bank' => ['nullable', 'string', 'max:50', Rule::in(SimpanPegawaiRequest::BANK_OPTIONS)],
-                'nomor_rekening' => ['nullable', 'string', 'max:50'],
+                'metode_pembayaran' => ['required', Rule::in(['Cash', 'Transfer'])],
+                'nama_bank' => ['exclude_unless:metode_pembayaran,Transfer', 'required', 'string', 'max:50', Rule::in(SimpanPegawaiRequest::BANK_OPTIONS)],
+                'nomor_rekening' => ['exclude_unless:metode_pembayaran,Transfer', 'required', 'string', 'max:50'],
                 'periode_mulai' => ['nullable', 'date'],
                 'periode_selesai' => ['nullable', 'date', 'after_or_equal:periode_mulai'],
             ]);
@@ -69,6 +70,7 @@ class PegawaiImport implements ToCollection, WithHeadingRow
             Pegawai::create([
                 ...$data,
                 'nip' => $this->nomorInduk->berikutnya($data['jabatan']),
+                'metode_pembayaran' => $data['metode_pembayaran'],
                 'periode_mulai' => $data['periode_mulai'] ?? now()->startOfYear()->toDateString(),
                 'aktif' => true,
             ]);
@@ -89,12 +91,18 @@ class PegawaiImport implements ToCollection, WithHeadingRow
     private function normalisasi(array $row): array
     {
         $hasil = [];
-        foreach (['nama', 'jabatan', 'nama_bank', 'nomor_rekening', 'periode_mulai', 'periode_selesai'] as $kolom) {
+        foreach (['nama', 'jabatan', 'metode_pembayaran', 'nama_bank', 'nomor_rekening', 'periode_mulai', 'periode_selesai'] as $kolom) {
             $nilai = $row[$kolom] ?? null;
             $hasil[$kolom] = is_scalar($nilai) ? trim((string) $nilai) : null;
             if ($hasil[$kolom] === '') {
                 $hasil[$kolom] = null;
             }
+        }
+
+        if ($hasil['metode_pembayaran'] === null) {
+            $hasil['metode_pembayaran'] = $hasil['nama_bank'] !== null || $hasil['nomor_rekening'] !== null
+                ? 'Transfer'
+                : 'Cash';
         }
 
         return $hasil;

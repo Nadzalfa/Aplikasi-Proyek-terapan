@@ -28,6 +28,13 @@ class SimpanPegawaiRequest extends FormRequest
         return auth()->check();
     }
 
+    protected function prepareForValidation(): void
+    {
+        $this->merge([
+            'metode_pembayaran' => $this->input('metode_pembayaran', 'Cash'),
+        ]);
+    }
+
     /**
      * Get the validation rules that apply to the request.
      *
@@ -44,8 +51,9 @@ class SimpanPegawaiRequest extends FormRequest
         return [
             'nama' => ['required', 'string', 'max:255'],
             'jabatan' => ['required', Rule::in(array_keys(NomorIndukPegawaiService::PREFIX_NIP))],
-            'nomor_rekening' => ['nullable', 'string', 'max:50'],
-            'nama_bank' => ['nullable', 'string', 'max:50', Rule::in($bankDiizinkan)],
+            'metode_pembayaran' => ['required', Rule::in(['Cash', 'Transfer'])],
+            'nomor_rekening' => ['exclude_unless:metode_pembayaran,Transfer', 'required', 'string', 'max:50'],
+            'nama_bank' => ['exclude_unless:metode_pembayaran,Transfer', 'required', 'string', 'max:50', Rule::in($bankDiizinkan)],
             'periode_mulai' => ['nullable', 'date'],
             'periode_selesai' => ['nullable', 'date', 'after_or_equal:periode_mulai'],
             'aktif' => ['sometimes', 'boolean'],

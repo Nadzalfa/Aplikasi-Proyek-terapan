@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use App\Models\User;
 
 class AutentikasiPenggunaController extends Controller
 {
@@ -18,6 +19,11 @@ class AutentikasiPenggunaController extends Controller
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
         ]);
+
+        $user = User::where('email', $credentials['email'])->first();
+        if (! $user || ! preg_match('/^\$2[ayb]\$\d{2}\$[A-Za-z0-9.\/]{53}$/', (string) $user->password)) {
+            return back()->withErrors(['email' => 'Email atau kata sandi tidak sesuai.'])->onlyInput('email');
+        }
 
         if (Auth::attempt($credentials, $request->boolean('ingat'))) {
             $request->session()->regenerate();

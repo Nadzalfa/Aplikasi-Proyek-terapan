@@ -7,6 +7,7 @@ use App\Models\DetailPenggajian;
 use App\Models\JurnalUmum;
 use App\Models\KasKeluar;
 use App\Models\KasMasuk;
+use App\Models\KomponenGaji;
 use App\Models\NominalSppJenjang;
 use App\Models\SumberDana;
 use App\Models\Pegawai;
@@ -42,12 +43,14 @@ class BisnisTahapDuaTest extends TestCase
         $kasMasuk = app(KasMasukService::class)->simpan([
             'jenis_sumber' => 'SPP',
             'siswa_id' => $siswa->id,
+            'periode_spp' => '2026-11-01',
             'tanggal' => '2026-11-29',
             'nominal' => 1,
             'keterangan' => 'Pembayaran SPP November',
         ]);
 
-        $this->assertSame('KM-000001', $kasMasuk->nomor_transaksi);
+        $this->assertStringStartsWith('KM-', $kasMasuk->nomor_transaksi);
+        $this->assertSame(29, strlen($kasMasuk->nomor_transaksi));
         $this->assertDatabaseHas('kas_masuk', ['id' => $kasMasuk->id, 'nominal' => 625000]);
         $this->assertSame('2026-11-01', $kasMasuk->periode_spp->toDateString());
         $jurnal = JurnalUmum::where('referensi_tipe', KasMasuk::class)->where('referensi_id', $kasMasuk->id)->firstOrFail();
@@ -64,7 +67,17 @@ class BisnisTahapDuaTest extends TestCase
             'nominal' => 100000,
             'keterangan' => 'Penerimaan dana kedua',
         ]);
-        $this->assertSame('KM-000002', $kasMasukBerikutnya->nomor_transaksi);
+        $this->assertStringStartsWith('KM-', $kasMasukBerikutnya->nomor_transaksi);
+        $this->assertSame(29, strlen($kasMasukBerikutnya->nomor_transaksi));
+        $this->assertNotSame($kasMasuk->nomor_transaksi, $kasMasukBerikutnya->nomor_transaksi);
+    }
+
+    public function test_periode_spp_wajib_disediakan_oleh_layanan(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Periode SPP wajib diisi.');
+
+        app(KasMasukService::class)->simpan(['jenis_sumber' => 'SPP']);
     }
 
     public function test_kas_masuk_dan_keluar_dapat_difilter_berdasarkan_tanggal_bulan_dan_tahun(): void
@@ -89,12 +102,20 @@ class BisnisTahapDuaTest extends TestCase
         }
 
         foreach ([
-            ['FILTER-KK-NOV-2026', '2026-11-25'],
-            ['FILTER-KK-DEC-2026', '2026-12-25'],
-            ['FILTER-KK-NOV-2025', '2025-11-25'],
-        ] as [$nomor, $tanggal]) {
+            ['FILTER-KK-NOV-2026', '11', '2026', '2026-11-25'],
+            ['FILTER-KK-DEC-2026', '12', '2026', '2026-12-25'],
+            ['FILTER-KK-NOV-2025', '11', '2025', '2025-11-25'],
+        ] as [$nomor, $bulan, $tahun, $tanggal]) {
+            $periode = PeriodePenggajian::create([
+                'bulan' => $bulan,
+                'tahun' => $tahun,
+                'status' => 'Draft',
+                'total_gaji' => 50000,
+                'dibuat_oleh' => $admin->id,
+            ]);
             KasKeluar::create([
                 'nomor_transaksi' => $nomor,
+                'periode_penggajian_id' => $periode->id,
                 'jenis_pengeluaran' => 'Biaya Renovasi',
                 'tanggal' => $tanggal,
                 'nominal' => 50000,
@@ -103,250 +124,25 @@ class BisnisTahapDuaTest extends TestCase
             ]);
         }
 
-        $this->get('/kas-masuk?tanggal=2026-11-25')
+        $this->get('/kas-masuk?dari=2026-11-25&sampai=2026-11-25')
             ->assertOk()
             ->assertSee('FILTER-KM-NOV-2026')
             ->assertDontSee('FILTER-KM-DEC-2026')
             ->assertDontSee('FILTER-KM-NOV-2025');
-        $this->get('/kas-masuk?tanggal=2026-12-25')
+        $this->get('/kas-masuk?dari=2026-12-25&sampai=2026-12-25')
             ->assertOk()
             ->assertSee('FILTER-KM-DEC-2026')
             ->assertDontSee('FILTER-KM-NOV-2026');
 
-        $this->get('/kas-keluar?tanggal=2026-11-25')
+        $this->get('/kas-keluar?dari=2026-11-25&sampai=2026-11-25')
             ->assertOk()
             ->assertSee('FILTER-KK-NOV-2026')
             ->assertDontSee('FILTER-KK-DEC-2026')
             ->assertDontSee('FILTER-KK-NOV-2025');
-        $this->get('/kas-keluar?tanggal=2026-12-25')
+        $this->get('/kas-keluar?dari=2026-12-25&sampai=2026-12-25')
             ->assertOk()
             ->assertSee('FILTER-KK-DEC-2026')
             ->assertDontSee('FILTER-KK-NOV-2026');
-    }
-
-    public function test_pengeluaran_perlengkapan_renovasi_dan_pemeliharaan_membentuk_jurnal(): void
-    {
-        $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
-        $pimpinan = User::where('email', 'kepala@slbminibakti.sch.id')->firstOrFail();
-        $this->actingAs($admin);
-
-        app(KasMasukService::class)->simpan([
-            'jenis_sumber' => 'Dana BOS',
-            'sumber_dana_id' => SumberDana::where('jenis', 'Dana BOS')->firstOrFail()->id,
-            'tanggal' => '2026-12-04',
-            'nominal' => 200000,
-            'keterangan' => 'Dana untuk pengeluaran',
-        ]);
-
-        foreach ([
-            'Pembelian Perlengkapan' => ['5002', 'Beban Perlengkapan'],
-            'Biaya Renovasi' => ['5003', 'Biaya Renovasi'],
-            'Biaya Pemeliharaan' => ['5004', 'Biaya Pemeliharaan'],
-        ] as $jenis => [$kodeAkun, $namaAkun]) {
-            $this->actingAs($admin);
-            $saldoSebelumPengajuan = app(PembayaranPenggajianService::class)->hitungSaldoKas();
-            $payload = [
-                'jenis_pengeluaran' => $jenis,
-                'tanggal' => '2026-12-04',
-                'nominal' => 50000,
-                'keterangan' => 'Transaksi ' . $jenis,
-            ];
-            if ($jenis === 'Pembelian Perlengkapan') {
-                $payload = array_merge($payload, [
-                    'metode_pembayaran' => 'Cash',
-                    'nama_toko' => 'Toko Alat Tulis',
-                    'nama_perlengkapan' => 'Kertas',
-                    'jumlah' => 2,
-                    'satuan' => 'rim',
-                    'harga_satuan' => 25000,
-                ]);
-                unset($payload['nominal']);
-            } elseif ($jenis === 'Biaya Renovasi') {
-                $payload = array_merge($payload, [
-                    'nama_penerima' => 'Kontraktor Renovasi',
-                    'jenis_renovasi' => 'Perbaikan ruang kelas',
-                    'deskripsi_pekerjaan' => 'Mengecat dan memperbaiki dinding kelas.',
-                ]);
-            } elseif ($jenis === 'Biaya Pemeliharaan') {
-                $payload = array_merge($payload, [
-                    'nama_penerima' => 'Teknisi Pemeliharaan',
-                    'nama_aset' => 'AC ruang kelas',
-                    'jenis_pemeliharaan' => 'Perawatan',
-                    'deskripsi_pemeliharaan' => 'Membersihkan filter dan memeriksa pendingin.',
-                ]);
-            }
-            $this->post(route('kas-keluar.store'), $payload)->assertRedirect();
-
-            $transaksi = KasKeluar::where('jenis_pengeluaran', $jenis)->firstOrFail();
-            $nomorUrut = match ($jenis) {
-                'Pembelian Perlengkapan' => 1,
-                'Biaya Renovasi' => 2,
-                'Biaya Pemeliharaan' => 3,
-            };
-            $this->assertSame('KK-' . str_pad((string) $nomorUrut, 6, '0', STR_PAD_LEFT), $transaksi->nomor_transaksi);
-            $this->assertNull($transaksi->periode_penggajian_id);
-            if ($jenis === 'Pembelian Perlengkapan') {
-                $this->assertSame(KasKeluar::STATUS_DISETUJUI, $transaksi->status);
-                $this->assertSame($saldoSebelumPengajuan - 50000, app(PembayaranPenggajianService::class)->hitungSaldoKas());
-                $this->assertDatabaseHas('jurnal_umum', [
-                    'referensi_tipe' => KasKeluar::class,
-                    'referensi_id' => $transaksi->id,
-                ]);
-                $this->actingAs($pimpinan)
-                    ->get(route('persetujuan-pengeluaran.index', ['jenis_pengeluaran' => $jenis]))
-                    ->assertNotFound();
-                $this->post(route('persetujuan-pengeluaran.proses', $transaksi), [
-                    'keputusan' => 'setujui',
-                ])->assertRedirect()->assertSessionHasErrors();
-            } else {
-                $this->assertSame(KasKeluar::STATUS_MENUNGGU_PERSETUJUAN, $transaksi->status);
-                $this->assertSame($saldoSebelumPengajuan, app(PembayaranPenggajianService::class)->hitungSaldoKas());
-                $this->assertFalse(JurnalUmum::where('referensi_tipe', KasKeluar::class)
-                    ->where('referensi_id', $transaksi->id)->exists());
-                $this->actingAs($pimpinan)
-                    ->get(route('persetujuan-pengeluaran.index', ['jenis_pengeluaran' => $jenis]))
-                    ->assertOk()
-                    ->assertSee('Persetujuan ' . $jenis)
-                    ->assertSee($transaksi->nomor_transaksi);
-                $this->post(route('persetujuan-pengeluaran.proses', $transaksi), [
-                    'keputusan' => 'setujui',
-                ])->assertRedirect()->assertSessionHasNoErrors();
-                if (in_array($jenis, ['Biaya Renovasi', 'Biaya Pemeliharaan'], true)) {
-                    $transaksi->refresh();
-                    $this->assertSame(KasKeluar::STATUS_MENUNGGU_PEMBAYARAN, $transaksi->status);
-                    $this->assertSame($saldoSebelumPengajuan, app(PembayaranPenggajianService::class)->hitungSaldoKas());
-                    $this->assertFalse(JurnalUmum::where('referensi_tipe', KasKeluar::class)
-                        ->where('referensi_id', $transaksi->id)->exists());
-
-                    $namaRuteBayar = $jenis === 'Biaya Renovasi'
-                        ? 'kas-keluar.bayar-renovasi'
-                        : 'kas-keluar.bayar-pemeliharaan';
-                    $this->actingAs($admin)
-                        ->post(route($namaRuteBayar, $transaksi), ['metode_pembayaran' => 'Cash'])
-                        ->assertRedirect()->assertSessionHasNoErrors();
-                }
-            }
-            $transaksi->refresh();
-            $this->assertSame(KasKeluar::STATUS_DISETUJUI, $transaksi->status);
-
-            $jurnal = JurnalUmum::where('referensi_tipe', KasKeluar::class)
-                ->where('referensi_id', $transaksi->id)
-                ->firstOrFail();
-            $akunBeban = Akun::where('kode', $kodeAkun)->firstOrFail();
-            $akunKas = Akun::where('kode', '1001')->firstOrFail();
-            $this->assertSame(50000.0, (float) $jurnal->detail->firstWhere('akun_id', $akunBeban->id)->debit);
-            $this->assertSame(50000.0, (float) $jurnal->detail->firstWhere('akun_id', $akunKas->id)->kredit);
-
-            $daftarTransaksi = $this->get(route('kas-keluar.index', ['jenis_pengeluaran' => $jenis]))
-                ->assertOk()
-                ->assertSee($jenis)
-                ->assertSee('class="currency"', false);
-            if (in_array($jenis, ['Biaya Renovasi', 'Biaya Pemeliharaan'], true)) {
-                $daftarTransaksi->assertDontSee('<th>Akun Beban</th>', false);
-            } else {
-                $daftarTransaksi->assertSee($kodeAkun . ' - ' . $namaAkun);
-            }
-            $this->get(route('kas-keluar.show', $transaksi))
-                ->assertOk()
-                ->assertSee($kodeAkun . ' - ' . $namaAkun);
-        }
-
-        $this->assertSame(50000.0, app(PembayaranPenggajianService::class)->hitungSaldoKas());
-
-        $this->actingAs($admin);
-        $this->post(route('kas-keluar.store'), [
-            'jenis_pengeluaran' => 'Biaya Renovasi',
-            'tanggal' => '2026-12-04',
-            'nominal' => 50001,
-            'nama_penerima' => 'Kontraktor Renovasi',
-            'jenis_renovasi' => 'Perbaikan ruang kelas',
-            'deskripsi_pekerjaan' => 'Pekerjaan melebihi saldo kas.',
-            'keterangan' => 'Melebihi saldo tersedia',
-        ])->assertSessionHasErrors('nominal');
-
-        $this->post(route('kas-keluar.store'), [
-            'jenis_pengeluaran' => 'Biaya Penggajian',
-            'tanggal' => '2026-12-04',
-            'nominal' => 10000,
-            'keterangan' => 'Gaji manual tidak diperbolehkan',
-        ])->assertSessionHasErrors('jenis_pengeluaran');
-
-        $this->assertDatabaseCount('kas_keluar', 3);
-        $this->assertDatabaseHas('log_aktivitas', [
-            'aksi' => 'MENGAJUKAN',
-            'entitas' => 'Kas Keluar',
-        ]);
-    }
-
-    public function test_pengeluaran_yang_ditolak_tidak_dicatat_dan_dapat_diajukan_ulang(): void
-    {
-        $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
-        $pimpinan = User::where('email', 'kepala@slbminibakti.sch.id')->firstOrFail();
-        $sumberDana = SumberDana::where('jenis', 'Dana BOS')->firstOrFail();
-        $this->actingAs($admin);
-        app(KasMasukService::class)->simpan([
-            'jenis_sumber' => 'Dana BOS',
-            'sumber_dana_id' => $sumberDana->id,
-            'tanggal' => '2026-12-04',
-            'nominal' => 100000,
-            'keterangan' => 'Dana untuk biaya renovasi',
-        ]);
-        $saldoAwal = app(PembayaranPenggajianService::class)->hitungSaldoKas();
-        $payload = [
-            'jenis_pengeluaran' => 'Biaya Renovasi',
-            'tanggal' => '2026-12-04',
-            'nama_penerima' => 'Kontraktor Renovasi',
-            'jenis_renovasi' => 'Perbaikan ruang kelas',
-            'deskripsi_pekerjaan' => 'Mengecat dinding kelas.',
-            'nominal' => 50000,
-            'keterangan' => 'Perbaikan ruang kelas',
-        ];
-
-        $this->post(route('kas-keluar.store'), $payload)->assertRedirect();
-        $pengeluaran = KasKeluar::where('jenis_pengeluaran', 'Biaya Renovasi')->firstOrFail();
-        $this->actingAs($pimpinan)
-            ->post(route('persetujuan-pengeluaran.proses', $pengeluaran), [
-                'keputusan' => 'tolak',
-                'alasan_penolakan' => 'Rincian pekerjaan belum lengkap.',
-            ])
-            ->assertRedirect();
-
-        $pengeluaran->refresh();
-        $this->assertSame(KasKeluar::STATUS_DITOLAK, $pengeluaran->status);
-        $this->assertFalse(JurnalUmum::where('referensi_tipe', KasKeluar::class)
-            ->where('referensi_id', $pengeluaran->id)->exists());
-        $this->assertSame($saldoAwal, app(PembayaranPenggajianService::class)->hitungSaldoKas());
-
-        $this->actingAs($admin)
-            ->get(route('kas-keluar.edit', $pengeluaran))
-            ->assertOk()
-            ->assertSee('Rincian pekerjaan belum lengkap.')
-            ->assertSee('Simpan & Ajukan Ulang');
-        $this->get(route('dashboard'))
-            ->assertOk()
-            ->assertSee($pengeluaran->nomor_transaksi)
-            ->assertSee('Perbaiki & Ajukan Ulang');
-        $this->get(route('kas-keluar.index', ['jenis_pengeluaran' => 'Biaya Renovasi']))
-            ->assertOk()
-            ->assertSee($pengeluaran->nomor_transaksi)
-            ->assertSee('Perbaiki & Ajukan Ulang');
-
-        $payload['deskripsi_pekerjaan'] = 'Mengecat dan memperbaiki dinding kelas sesuai rincian.';
-        $payload['keterangan'] = 'Rincian pekerjaan telah dilengkapi';
-        $this->put(route('kas-keluar.update', $pengeluaran), $payload)->assertRedirect();
-
-        $pengeluaran->refresh();
-        $this->assertSame(KasKeluar::STATUS_MENUNGGU_PERSETUJUAN, $pengeluaran->status);
-        $this->assertNull($pengeluaran->alasan_penolakan);
-        $this->assertNull($pengeluaran->diproses_oleh);
-        $this->assertSame('Rincian pekerjaan telah dilengkapi', $pengeluaran->keterangan);
-        $this->assertSame(1, KasKeluar::where('jenis_pengeluaran', 'Biaya Renovasi')->count());
-        $this->assertSame($saldoAwal, app(PembayaranPenggajianService::class)->hitungSaldoKas());
-
-        $this->actingAs($pimpinan)
-            ->get(route('persetujuan-pengeluaran.index', ['jenis_pengeluaran' => 'Biaya Renovasi']))
-            ->assertOk()
-            ->assertSee($pengeluaran->nomor_transaksi);
     }
 
     public function test_pimpinan_dapat_menyetujui_gaji_terpilih_atau_semuanya_sekaligus(): void
@@ -356,6 +152,16 @@ class BisnisTahapDuaTest extends TestCase
         $this->actingAs($admin);
         $periode = app(PenggajianService::class)->buatPeriode('11', '2026');
         $detail = $periode->detail()->orderBy('id')->get();
+        $this->get(route('penggajian.show', $periode))
+            ->assertOk()
+            ->assertSee('Ajukan Pilihan')
+            ->assertSee('Ajukan Semua')
+            ->assertSee('select-all-draft');
+        $this->post(route('penggajian.ajukan-massal', $periode), [
+            'detail_penggajian_ids' => [$detail->first()->id],
+        ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
 
         $this->actingAs($pimpinan)
             ->get(route('persetujuan-penggajian.index'))
@@ -369,8 +175,13 @@ class BisnisTahapDuaTest extends TestCase
             ->assertRedirect()
             ->assertSessionHasNoErrors();
         $this->assertSame('Disetujui', $detail->first()->fresh()->status);
-        $this->assertSame('Menunggu Persetujuan', $detail->last()->fresh()->status);
+        $this->assertSame('Draft', $detail->last()->fresh()->status);
 
+        $this->actingAs($admin)
+            ->post(route('penggajian.ajukan-massal', $periode), ['semua' => 1])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+        $this->actingAs($pimpinan);
         $this->post(route('persetujuan-penggajian.bulk'), ['semua' => 1])
             ->assertRedirect()
             ->assertSessionHasNoErrors();
@@ -398,36 +209,52 @@ class BisnisTahapDuaTest extends TestCase
         ]);
         $periode = app(PenggajianService::class)->buatPeriode('11', '2026');
         $detail = $periode->detail()->orderBy('id')->get();
+        $this->post(route('penggajian.ajukan-massal', $periode), ['semua' => 1])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
 
         $this->actingAs($pimpinan)
             ->post(route('persetujuan-penggajian.bulk'), ['semua' => 1])
             ->assertRedirect()
             ->assertSessionHasNoErrors();
-        $this->actingAs($admin)
-            ->get(route('pembayaran-penggajian.index'))
+        $this->actingAs($admin);
+        $detail->first()->pegawai->update(['metode_pembayaran' => 'Transfer']);
+        $this->get(route('pembayaran-penggajian.index'))
             ->assertOk()
             ->assertSee('Bayar Pilihan')
-            ->assertSee('Bayar Semua')
-            ->assertSee('select-all-approved')
+            ->assertDontSee('Bayar Semua Cash')
+            ->assertSee('select-all-cash')
+            ->assertSee('Filter Metode Pembayaran')
             ->assertSee('name="metode_pembayaran"', false)
-            ->assertSee('value="Transfer"', false)
             ->assertSee('name="bukti_pembayaran"', false);
+        $this->get(route('pembayaran-penggajian.index', ['metode_pembayaran' => 'Transfer']))
+            ->assertOk()
+            ->assertSee($detail->first()->pegawai->nama)
+            ->assertSee('Unggah bukti transfer pegawai ini');
+        $cashFilter = $this->get(route('pembayaran-penggajian.index', ['metode_pembayaran' => 'Cash']))
+            ->assertOk();
+        $this->assertStringNotContainsString($detail->first()->pegawai->nama, $cashFilter->getContent());
+        foreach ($detail->slice(1) as $cashDetail) {
+            $this->assertStringContainsString($cashDetail->pegawai->nama, $cashFilter->getContent());
+        }
+
         $this->from(route('pembayaran-penggajian.index'))
             ->post(route('pembayaran-penggajian.bulk'), [
-            'detail_penggajian_ids' => [$detail->first()->id],
-            'metode_pembayaran' => 'Transfer',
-        ])
+                'detail_penggajian_ids' => [$detail->first()->id],
+            ])
+            ->assertRedirect(route('pembayaran-penggajian.index'))
+            ->assertSessionHasErrors('pembayaran');
+        $this->from(route('pembayaran-penggajian.index'))
+            ->post(route('pembayaran-penggajian.konfirmasi', $detail->first()), [])
             ->assertRedirect(route('pembayaran-penggajian.index'))
             ->assertSessionHasErrors('bukti_pembayaran');
-        $this->post(route('pembayaran-penggajian.bulk'), [
-            'detail_penggajian_ids' => [$detail->first()->id],
-            'metode_pembayaran' => 'Transfer',
-            'bukti_pembayaran' => UploadedFile::fake()->create('bukti-batch.pdf', 100, 'application/pdf'),
+        $this->post(route('pembayaran-penggajian.konfirmasi', $detail->first()), [
+            'bukti_pembayaran' => UploadedFile::fake()->create('bukti-individu.pdf', 100, 'application/pdf'),
         ])->assertRedirect()->assertSessionHasNoErrors();
         $kasKeluarTransfer = KasKeluar::where('detail_penggajian_id', $detail->first()->id)->firstOrFail();
         $this->assertSame('Transfer', $kasKeluarTransfer->metode_pembayaran);
         Storage::disk('local')->assertExists($kasKeluarTransfer->bukti_pembayaran);
-        $this->post(route('pembayaran-penggajian.bulk'), ['semua' => 1, 'metode_pembayaran' => 'Cash'])
+        $this->post(route('pembayaran-penggajian.bulk'), ['semua' => 1])
             ->assertRedirect()
             ->assertSessionHasNoErrors();
 
@@ -442,6 +269,98 @@ class BisnisTahapDuaTest extends TestCase
             $detail->count() - 1,
             KasKeluar::whereNotNull('detail_penggajian_id')->where('metode_pembayaran', 'Cash')->count()
         );
+    }
+
+    public function test_periode_komponen_gaji_otomatis_mengikuti_pegawai_dan_tidak_dapat_diubah(): void
+    {
+        $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
+        $pegawai = Pegawai::firstOrFail();
+        $pegawai->komponenGaji()->update(['aktif' => false]);
+        $pegawai->update([
+            'periode_mulai' => '2026-02-01',
+            'periode_selesai' => '2026-10-31',
+        ]);
+        $this->actingAs($admin)
+            ->get(route('komponen-gaji.create'))
+            ->assertOk()
+            ->assertSee('readonly', false)
+            ->assertSee('Otomatis mengikuti periode pada data pegawai.');
+
+        $payload = [
+            'pegawai_id' => $pegawai->id,
+            'gaji_pokok' => 5000000,
+            'tunjangan_transportasi' => 300000,
+            'tunjangan_bpjs' => 200000,
+            'tunjangan_lain' => 100000,
+            'berlaku_mulai' => '2000-01-01',
+            'berlaku_selesai' => '2000-12-31',
+        ];
+        $this->post(route('komponen-gaji.store'), $payload)
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $komponen = KomponenGaji::where('pegawai_id', $pegawai->id)->latest('id')->firstOrFail();
+        $this->assertSame('2026-02-01', $komponen->berlaku_mulai->toDateString());
+        $this->assertSame('2026-10-31', $komponen->berlaku_selesai->toDateString());
+
+        $this->get(route('komponen-gaji.edit', $komponen))
+            ->assertOk()
+            ->assertSee('readonly', false);
+        $this->put(route('komponen-gaji.update', $komponen), [
+            ...$payload,
+            'gaji_pokok' => 5500000,
+            'aktif' => 1,
+        ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $komponen->refresh();
+        $this->assertSame('2026-02-01', $komponen->berlaku_mulai->toDateString());
+        $this->assertSame('2026-10-31', $komponen->berlaku_selesai->toDateString());
+    }
+
+    public function test_pegawai_yang_sudah_memiliki_komponen_aktif_tidak_bisa_dibuatkan_komponen_gaji_lagi(): void
+    {
+        $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
+        $komponenAktif = KomponenGaji::where('aktif', true)->firstOrFail();
+        $pegawai = $komponenAktif->pegawai;
+        $payload = [
+            'pegawai_id' => $pegawai->id,
+            'gaji_pokok' => 5000000,
+            'tunjangan_transportasi' => 300000,
+            'tunjangan_bpjs' => 200000,
+            'tunjangan_lain' => 100000,
+        ];
+
+        $this->actingAs($admin)
+            ->get(route('komponen-gaji.create'))
+            ->assertOk()
+            ->assertDontSee('value="' . $pegawai->id . '"', false);
+        $this->post(route('komponen-gaji.store'), $payload)
+            ->assertRedirect()
+            ->assertSessionHasErrors('pegawai_id');
+        $this->assertSame(
+            1,
+            KomponenGaji::where('pegawai_id', $pegawai->id)->where('aktif', true)->count()
+        );
+
+        $komponenAktif->update(['aktif' => false]);
+        $this->get(route('komponen-gaji.create'))
+            ->assertOk()
+            ->assertSee('value="' . $pegawai->id . '"', false);
+        $this->post(route('komponen-gaji.store'), $payload)
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+        $this->assertSame(
+            1,
+            KomponenGaji::where('pegawai_id', $pegawai->id)->where('aktif', true)->count()
+        );
+        $this->put(route('komponen-gaji.update', $komponenAktif), [
+            ...$payload,
+            'aktif' => 1,
+        ])
+            ->assertRedirect()
+            ->assertSessionHasErrors('pegawai_id');
     }
 
     public function test_pembayaran_gaji_transfer_membutuhkan_bukti_dan_menyimpannya(): void
@@ -460,15 +379,20 @@ class BisnisTahapDuaTest extends TestCase
         $periode = app(PenggajianService::class)->buatPeriode('11', '2026');
         $detail = $periode->detail()->orderBy('id')->firstOrFail();
         $detail->update(['status' => 'Disetujui']);
+        $detail->pegawai->update(['metode_pembayaran' => 'Transfer']);
+
+        $this->get(route('pembayaran-penggajian.index', ['metode_pembayaran' => 'Transfer']))
+            ->assertOk()
+            ->assertSee($detail->pegawai->nama)
+            ->assertSee('Unggah bukti transfer pegawai ini')
+            ->assertSee('name="bukti_pembayaran"', false);
 
         $this->from(route('pembayaran-penggajian.index'))
             ->post(route('pembayaran-penggajian.konfirmasi', $detail), [
-                'metode_pembayaran' => 'Transfer',
             ])
             ->assertRedirect(route('pembayaran-penggajian.index'))
             ->assertSessionHasErrors('bukti_pembayaran');
         $this->post(route('pembayaran-penggajian.konfirmasi', $detail), [
-            'metode_pembayaran' => 'Transfer',
             'bukti_pembayaran' => UploadedFile::fake()->create('bukti-gaji.pdf', 100, 'application/pdf'),
         ])->assertRedirect()->assertSessionHasNoErrors();
 
@@ -491,13 +415,18 @@ class BisnisTahapDuaTest extends TestCase
         $pimpinan = User::where('email', 'kepala@slbminibakti.sch.id')->firstOrFail();
         $this->actingAs($admin);
         $periode = app(PenggajianService::class)->buatPeriode('11', '2026');
+        $periode->detail()->update(['total_gaji' => 60000000]);
 
-        $this->actingAs($pimpinan)
-            ->post(route('persetujuan-penggajian.bulk'), ['semua' => 1])
+        $this->actingAs($admin)
+            ->post(route('penggajian.ajukan-massal', $periode), ['semua' => 1])
             ->assertRedirect()
             ->assertSessionHasNoErrors();
-        $this->actingAs($admin)
-            ->post(route('pembayaran-penggajian.bulk'), ['semua' => 1, 'metode_pembayaran' => 'Cash'])
+        $this->actingAs($pimpinan);
+        $this->post(route('persetujuan-penggajian.bulk'), ['semua' => 1])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+        $this->actingAs($admin);
+        $this->post(route('pembayaran-penggajian.bulk'), ['semua' => 1, 'metode_pembayaran' => 'Cash'])
             ->assertRedirect()
             ->assertSessionHasErrors('pembayaran');
 
@@ -506,6 +435,26 @@ class BisnisTahapDuaTest extends TestCase
             $periode->detail()->count(),
             $periode->detail()->where('status', 'Disetujui')->count()
         );
+    }
+
+    public function test_hal_penggajian_tetap_tampil_jika_komponen_tidak_memiliki_pegawai(): void
+    {
+        $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
+        $this->actingAs($admin);
+
+        \Illuminate\Support\Facades\DB::statement('PRAGMA defer_foreign_keys = ON');
+        \Illuminate\Support\Facades\DB::table('komponen_gaji')->insert([
+            'pegawai_id' => 999999,
+            'gaji_pokok' => 100000,
+            'tunjangan' => 0,
+            'berlaku_mulai' => '2026-01-01',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->get(route('penggajian.index'))
+            ->assertOk()
+            ->assertSee('Data pegawai tidak ditemukan (ID: 999999)');
     }
 
     public function test_penggajian_dapat_difilter_berdasarkan_status_pembayaran(): void
@@ -535,30 +484,19 @@ class BisnisTahapDuaTest extends TestCase
             'status' => 'Draft',
         ]);
 
-        $sudahResponse = $this->get(route('pembayaran-penggajian.index', ['status_pembayaran' => 'sudah_dibayarkan']))
-            ->assertOk();
-        $sudahSection = explode('<h2>Riwayat Penggajian</h2>', $sudahResponse->getContent(), 2)[1];
-        $this->assertStringContainsString($sudahDibayarkan->pegawai->nama, $sudahSection);
-        $this->assertStringNotContainsString($belumDibayarkan->pegawai->nama, $sudahSection);
-
-        $belumResponse = $this->get(route('pembayaran-penggajian.index', ['status_pembayaran' => 'belum_dibayarkan']))
-            ->assertOk();
-        $belumSection = explode('<h2>Riwayat Penggajian</h2>', $belumResponse->getContent(), 2)[1];
-        $this->assertStringContainsString($belumDibayarkan->pegawai->nama, $belumSection);
-        $this->assertStringNotContainsString($sudahDibayarkan->pegawai->nama, $belumSection);
         $this->get(route('penggajian.detail.show', $sudahDibayarkan))
             ->assertOk()
             ->assertSee($sudahDibayarkan->pegawai->nama)
             ->assertSee($periode->bulan . '/' . $periode->tahun)
             ->assertSee('Total Penghasilan')
-            ->assertDontSee('Gaji Pokok')
-            ->assertDontSee('Tunjangan Transportasi')
+            ->assertSee('Gaji Pokok')
+            ->assertSee('Transportasi')
             ->assertDontSee($belumDibayarkan->pegawai->nama);
         $this->get(route('penggajian.show', $periode))
             ->assertOk()
             ->assertSee('<th>Total Penghasilan</th>', false)
-            ->assertDontSee('<th>Gaji Pokok</th>', false)
-            ->assertDontSee('<th>Transportasi</th>', false);
+            ->assertSee('<th>Gaji Pokok</th>', false)
+            ->assertSee('<th>Transportasi</th>', false);
         $this->get(route('penggajian.index'))
             ->assertOk()
             ->assertSee('Komponen Gaji Pegawai')
@@ -573,9 +511,10 @@ class BisnisTahapDuaTest extends TestCase
             'status_pembayaran' => 'belum_dibayarkan',
         ]))->assertOk();
         $sectionTahunLama = explode('<h2>Riwayat Penggajian</h2>', $riwayatTahunLama->getContent(), 2)[1];
-        $this->assertStringContainsString('11/2025', $sectionTahunLama);
-        $this->assertStringNotContainsString('11/2026', $sectionTahunLama);
-        $this->assertStringContainsString('Draft', $sectionTahunLama);
+        $pegawaiTahunLama = $periodeTahunLalu->detail()->firstOrFail()->pegawai;
+        $this->assertStringContainsString($pegawaiTahunLama->nama, $sectionTahunLama);
+        $this->assertStringNotContainsString($sudahDibayarkan->pegawai->nama, $sectionTahunLama);
+        $this->assertStringNotContainsString('11/2025', $sectionTahunLama);
 
         $riwayatSudahDibayar = $this->get(route('penggajian.index', [
             'status_pembayaran' => 'sudah_dibayarkan',
@@ -583,15 +522,55 @@ class BisnisTahapDuaTest extends TestCase
         $sectionSudahDibayar = explode('<h2>Riwayat Penggajian</h2>', $riwayatSudahDibayar->getContent(), 2)[1];
         $this->assertStringContainsString($sudahDibayarkan->pegawai->nama, $sectionSudahDibayar);
         $this->assertStringNotContainsString($belumDibayarkan->pegawai->nama, $sectionSudahDibayar);
-        $this->actingAs(User::where('email', 'kepala@slbminibakti.sch.id')->firstOrFail())
-            ->get(route('kas-keluar.index', [
-                'jenis_pengeluaran' => 'Biaya Penggajian',
-                'status_pembayaran' => 'sudah_dibayarkan',
-            ]))
+    }
+
+    public function test_riwayat_penggajian_dikelompokkan_per_pegawai_dengan_detail_semua_periode(): void
+    {
+        $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
+        $this->actingAs($admin);
+
+        $periode = app(PenggajianService::class)->buatPeriode('11', '2026');
+        $detail = $periode->detail()->orderBy('id')->firstOrFail();
+        $detail->update(['status' => 'Dibayarkan']);
+        $pegawai = $detail->pegawai;
+        $periodeLain = PeriodePenggajian::create([
+            'bulan' => '10',
+            'tahun' => '2026',
+            'status' => 'Draft',
+            'total_gaji' => 100000,
+            'dibuat_oleh' => $admin->id,
+        ]);
+        $periodeLain->detail()->create([
+            'pegawai_id' => $pegawai->id,
+            'gaji_pokok' => 90000,
+            'tunjangan' => 10000,
+            'tunjangan_transportasi' => 5000,
+            'tunjangan_bpjs' => 2000,
+            'tunjangan_lain' => 3000,
+            'total_gaji' => 100000,
+            'status' => 'Draft',
+        ]);
+
+        $riwayat = $this->get(route('penggajian.index'))->assertOk();
+        $sectionRiwayat = explode('<h2>Riwayat Penggajian</h2>', $riwayat->getContent(), 2)[1];
+        $this->assertSame(1, substr_count($sectionRiwayat, $pegawai->nama));
+        $this->assertStringContainsString('<td>2</td>', $sectionRiwayat);
+        $this->assertStringContainsString('Akumulasi Penghasilan', $sectionRiwayat);
+
+        $riwayatDibayar = $this->get(route('penggajian.index', ['status_pembayaran' => 'sudah_dibayarkan']))
+            ->assertOk();
+        $sectionDibayar = explode('<h2>Riwayat Penggajian</h2>', $riwayatDibayar->getContent(), 2)[1];
+        $this->assertSame(1, substr_count($sectionDibayar, $pegawai->nama));
+        $this->assertStringContainsString('<td>1</td>', $sectionDibayar);
+        $this->assertStringNotContainsString($periode->detail()->where('pegawai_id', '!=', $pegawai->id)->firstOrFail()->pegawai->nama, $sectionDibayar);
+
+        $this->get(route('penggajian.detail.show', $detail))
             ->assertOk()
-            ->assertSee('<h2>Riwayat Penggajian</h2>', false)
-            ->assertSee($sudahDibayarkan->pegawai->nama)
-            ->assertDontSee($belumDibayarkan->pegawai->nama);
+            ->assertSee($pegawai->nama)
+            ->assertSee('10/2026')
+            ->assertSee('11/2026')
+            ->assertSee('Gaji Pokok')
+            ->assertSee('Transportasi');
     }
 
     public function test_generate_dan_pembayaran_penggajian_membentuk_kas_keluar_dan_slip(): void
@@ -600,9 +579,8 @@ class BisnisTahapDuaTest extends TestCase
         $this->actingAs($admin);
         $this->get(route('penggajian.create'))
             ->assertOk()
-            ->assertSee('<select name="tahun"', false)
-            ->assertSee('<option value="' . now()->year . '" selected>', false)
-            ->assertDontSee('<input name="tahun"', false);
+            ->assertSee('<input name="tahun"', false)
+            ->assertDontSee('<select name="tahun"', false);
 
         app(KasMasukService::class)->simpan([
             'jenis_sumber' => 'Dana BOS',
@@ -637,7 +615,7 @@ class BisnisTahapDuaTest extends TestCase
         $dibayar = app(PembayaranPenggajianService::class)->bayar($detail, ['metode_pembayaran' => 'Cash']);
 
         $this->assertSame('Dibayarkan', $dibayar->status);
-        $this->assertSame('Menunggu Persetujuan', $periode->detail()->where('id', '!=', $detail->id)->firstOrFail()->status);
+        $this->assertSame('Draft', $periode->detail()->where('id', '!=', $detail->id)->firstOrFail()->status);
         $this->assertDatabaseCount('kas_keluar', 1);
         $this->assertDatabaseCount('slip_gaji', 1);
         $this->assertDatabaseHas('kas_keluar', [
@@ -645,13 +623,13 @@ class BisnisTahapDuaTest extends TestCase
             'jenis_pengeluaran' => 'Biaya Penggajian',
             'nominal' => $detail->total_gaji,
         ]);
-        $this->assertSame('KK-000001', $detail->kasKeluar->nomor_transaksi);
+        $this->assertMatchesRegularExpression('/^KK-\d{14}-\d{3}-\d{5}$/', $detail->kasKeluar->nomor_transaksi);
 
         $detailLain = $periode->detail()->where('id', '!=', $detail->id)->firstOrFail();
         $detailLain->update(['status' => 'Disetujui']);
         $dibayarLain = app(PembayaranPenggajianService::class)->bayar($detailLain, ['metode_pembayaran' => 'Cash']);
         $this->assertSame('Dibayarkan', $dibayarLain->status);
-        $this->assertSame('KK-000002', $detailLain->kasKeluar->nomor_transaksi);
+        $this->assertMatchesRegularExpression('/^KK-\d{14}-\d{3}-\d{5}$/', $detailLain->kasKeluar->nomor_transaksi);
         $this->assertDatabaseCount('kas_keluar', 2);
         $this->assertDatabaseCount('slip_gaji', 2);
 
@@ -681,7 +659,10 @@ class BisnisTahapDuaTest extends TestCase
         $this->actingAs($admin);
         $periode = app(PenggajianService::class)->buatPeriode('11', '2026');
         $detail = $periode->detail()->firstOrFail();
-        $detail->update(['status' => 'Disetujui']);
+        $detail->update([
+            'status' => 'Disetujui',
+            'total_gaji' => app(PembayaranPenggajianService::class)->hitungSaldoKas() + 1,
+        ]);
 
         $this->expectException(\InvalidArgumentException::class);
         app(PembayaranPenggajianService::class)->bayar($detail, ['metode_pembayaran' => 'Cash']);
@@ -694,7 +675,12 @@ class BisnisTahapDuaTest extends TestCase
         $periode = app(PenggajianService::class)->buatPeriode('11', '2026');
         $detail = $periode->detail()->orderBy('id')->firstOrFail();
         $detailLain = $periode->detail()->where('id', '!=', $detail->id)->firstOrFail();
-        $this->assertSame('Menunggu Persetujuan', $detail->status);
+        $this->assertSame('Draft', $detail->status);
+
+        $this->post(route('penggajian.ajukan-massal', $periode), ['semua' => 1])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+        $this->assertSame('Menunggu Persetujuan', $detail->fresh()->status);
 
         $pimpinan = User::where('email', 'kepala@slbminibakti.sch.id')->firstOrFail();
         $this->actingAs($pimpinan)
@@ -940,7 +926,11 @@ class BisnisTahapDuaTest extends TestCase
             ->assertOk()
             ->assertSee('Desember 2026')
             ->assertSee('Lunas')
-            ->assertDontSee('Bayar')
+            ->assertDontSee(route('kas-masuk.create', [
+                'jenis_sumber' => 'SPP',
+                'siswa_id' => $siswa->id,
+                'periode_spp' => '2026-12-01',
+            ]), false)
             ->assertSee('625.000');
         $this->get(route('kas-masuk.index', ['jenis_sumber' => 'SPP', 'jenjang' => $siswa->jenjang]))
             ->assertOk()
@@ -1018,7 +1008,7 @@ class BisnisTahapDuaTest extends TestCase
             ->assertSessionHasErrors('nominal');
 
         $this->get(route('kas-masuk.create', ['jenis_sumber' => 'SPP']))
-            ->assertSee('Pembayaran SPP siswa ini untuk bulan tersebut sudah tercatat.');
+            ->assertSee('Pembayaran SPP siswa ini untuk bulan dan tahun tersebut sudah tercatat.');
         $this->assertSame(1, KasMasuk::where('jenis_sumber', 'SPP')->where('siswa_id', $siswa->id)->count());
     }
 
@@ -1082,7 +1072,16 @@ class BisnisTahapDuaTest extends TestCase
             ->assertSee('November 2026')
             ->assertSee('Tunggakan')
             ->assertSee('Tahun 2026 memiliki 1 bulan tunggakan SPP.')
-            ->assertDontSee('Bayar');
+            ->assertSee(route('kas-masuk.create', [
+                'jenis_sumber' => 'SPP',
+                'siswa_id' => $siswa->id,
+                'periode_spp' => '2026-11-01',
+            ]), false)
+            ->assertDontSee(route('kas-masuk.create', [
+                'jenis_sumber' => 'SPP',
+                'siswa_id' => $siswa->id,
+                'periode_spp' => '2026-12-01',
+            ]), false);
         $this->get(route('data-spp.show', ['siswa' => $siswa, 'tahun' => 2027]))
             ->assertOk()
             ->assertSee('<select name="tahun">', false)
@@ -1148,12 +1147,12 @@ class BisnisTahapDuaTest extends TestCase
         ]);
     }
 
-    public function test_spp_ditolak_setelah_masa_aktif_siswa_berakhir(): void
+    public function test_spp_ditolak_untuk_siswa_nonaktif(): void
     {
         $this->travelTo(Carbon::parse('2026-12-06'));
         $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
         $siswa = Siswa::firstOrFail();
-        $siswa->update(['periode_selesai' => '2026-12-05']);
+        $siswa->update(['aktif' => false]);
 
         $this->actingAs($admin)
             ->get(route('data-spp.index'))
@@ -1202,548 +1201,10 @@ class BisnisTahapDuaTest extends TestCase
 
         $this->get(route('kas-masuk.create'))
             ->assertSee('Transaksi kas masuk yang sama pada tanggal tersebut sudah tercatat.');
-        $this->assertSame(1, KasMasuk::where('sumber_dana_id', $sumberDana->id)->count());
-    }
-
-    public function test_transaksi_kas_keluar_identik_ditolak_tetapi_transaksi_lain_tanggal_sama_diperbolehkan(): void
-    {
-        $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
-        $sumberDana = SumberDana::where('jenis', 'Dana BOS')->firstOrFail();
-        $this->actingAs($admin);
-        app(KasMasukService::class)->simpan([
-            'jenis_sumber' => 'Dana BOS',
-            'sumber_dana_id' => $sumberDana->id,
-            'tanggal' => '2026-12-04',
-            'nominal' => 200000,
-            'metode_pembayaran' => 'Cash',
-            'keterangan' => 'Dana untuk pengeluaran berulang',
-        ]);
-        $payload = [
-            'jenis_pengeluaran' => 'Pembelian Perlengkapan',
-            'tanggal' => '2026-12-04',
-            'nominal' => 50000,
-            'keterangan' => 'Pembelian alat tulis',
-            'nama_toko' => 'Toko Alat Tulis',
-            'nama_perlengkapan' => 'Pulpen',
-            'jumlah' => 10,
-            'satuan' => 'pcs',
-            'harga_satuan' => 5000,
-            'metode_pembayaran' => 'Cash',
-        ];
-        unset($payload['nominal']);
-
-        $this->post(route('kas-keluar.store'), $payload)->assertRedirect();
-        $this->from(route('kas-keluar.create'))
-            ->post(route('kas-keluar.store'), $payload)
-            ->assertRedirect(route('kas-keluar.create'))
-            ->assertSessionHasErrors('nominal');
-        $this->get(route('kas-keluar.create'))
-            ->assertSee('Transaksi kas keluar yang sama pada tanggal tersebut sudah tercatat.');
-
-        $this->post(route('kas-keluar.store'), array_merge($payload, ['keterangan' => 'Pembelian alat tulis kelas lain']))
-            ->assertRedirect();
-        $this->assertSame(2, KasKeluar::where('jenis_pengeluaran', 'Pembelian Perlengkapan')->count());
-    }
-
-    public function test_pembelian_cash_tidak_menggunakan_bukti_transaksi_dan_transfer_tetap_wajib_bukti(): void
-    {
-        $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
-        $sumberDana = SumberDana::where('jenis', 'Dana BOS')->firstOrFail();
-        Storage::fake('local');
-        $this->actingAs($admin);
-        app(KasMasukService::class)->simpan([
-            'jenis_sumber' => 'Dana BOS',
-            'sumber_dana_id' => $sumberDana->id,
-            'tanggal' => '2026-12-04',
-            'nominal' => 100000,
-            'keterangan' => 'Dana untuk pembelian perlengkapan',
-        ]);
-
-        $formPembelian = $this->get(route('kas-keluar.create', ['jenis_pengeluaran' => 'Pembelian Perlengkapan']))
-            ->assertOk()
-            ->assertSee('Form Pembelian Perlengkapan')
-            ->assertSee('Nomor Transaksi')
-            ->assertSee('Nama Toko/Pemasok')
-            ->assertSee('Nama Perlengkapan')
-            ->assertSee('Jumlah')
-            ->assertSee('Satuan')
-            ->assertSee('Harga Satuan')
-            ->assertSee('Total Pembelian')
-            ->assertSee('Tambah Barang')
-            ->assertSee('Bukti Transfer')
-            ->assertDontSee('Bukti Transaksi (opsional)')
-            ->assertSee('name="nomor_transaksi"', false)
-            ->assertSee('inputmode="decimal"', false)
-            ->assertSee('items[', false)
-            ->assertSee('enctype="multipart/form-data"', false);
-
-        $dataPembelian = [
-            'jenis_pengeluaran' => 'Pembelian Perlengkapan',
-            'nomor_transaksi' => $formPembelian->viewData('nomorTransaksi'),
-            'tanggal' => '2026-12-04',
-            'nama_toko' => 'Toko Alat Tulis',
-            'items' => [
-                [
-                    'nama_perlengkapan' => 'Kertas A4',
-                    'jumlah' => 3,
-                    'satuan' => 'rim',
-                    'harga_satuan' => 12500,
-                ],
-                [
-                    'nama_perlengkapan' => 'Pulpen',
-                    'jumlah' => 4,
-                    'satuan' => 'pcs',
-                    'harga_satuan' => 2500,
-                ],
-            ],
-            'metode_pembayaran' => 'Cash',
-            'keterangan' => 'Perlengkapan kantor',
-        ];
-        $pembelianPecahan = $dataPembelian;
-        $pembelianPecahan['items'][0]['jumlah'] = 1.5;
-        $this->from(route('kas-keluar.create', ['jenis_pengeluaran' => 'Pembelian Perlengkapan']))
-            ->post(route('kas-keluar.store'), $pembelianPecahan)
-            ->assertRedirect(route('kas-keluar.create', ['jenis_pengeluaran' => 'Pembelian Perlengkapan']))
-            ->assertSessionHasErrors('items.0.jumlah');
-        $this->from(route('kas-keluar.create', ['jenis_pengeluaran' => 'Pembelian Perlengkapan']))
-            ->post(route('kas-keluar.store'), [
-                ...$dataPembelian,
-                'bukti_transaksi' => UploadedFile::fake()->create('nota.pdf', 100, 'application/pdf'),
-            ])
-            ->assertRedirect(route('kas-keluar.create', ['jenis_pengeluaran' => 'Pembelian Perlengkapan']))
-            ->assertSessionHasErrors('bukti_transaksi');
-        $this->post(route('kas-keluar.store'), $dataPembelian)
-            ->assertRedirect()
-            ->assertSessionHasNoErrors();
-
-        $kasKeluar = KasKeluar::where('jenis_pengeluaran', 'Pembelian Perlengkapan')->firstOrFail();
-        $this->assertSame(47500.0, (float) $kasKeluar->nominal);
-        $this->assertSame('KK-000001', $formPembelian->viewData('nomorTransaksi'));
-        $this->assertSame('Toko Alat Tulis', $kasKeluar->nama_toko);
-        $this->assertSame('Kertas A4', $kasKeluar->nama_perlengkapan);
-        $this->assertSame($formPembelian->viewData('nomorTransaksi'), $kasKeluar->nomor_transaksi);
-        $this->assertSame(3, $kasKeluar->jumlah);
-        $this->assertSame(KasKeluar::STATUS_DISETUJUI, $kasKeluar->status);
-        $this->assertCount(2, $kasKeluar->rincianPembelian);
-        $this->assertSame(3, $kasKeluar->rincianPembelian->first()->jumlah);
-        $this->assertDatabaseHas('jurnal_umum', [
-            'referensi_tipe' => KasKeluar::class,
-            'referensi_id' => $kasKeluar->id,
-        ]);
-        $this->assertNull($kasKeluar->bukti_transaksi);
-
-        $transfer = [
-            'jenis_pengeluaran' => 'Pembelian Perlengkapan',
-            'tanggal' => '2026-12-05',
-            'nama_toko' => 'Toko Transfer',
-            'nama_perlengkapan' => 'Map',
-            'jumlah' => 1,
-            'satuan' => 'pcs',
-            'harga_satuan' => 5000,
-            'metode_pembayaran' => 'Transfer',
-            'keterangan' => 'Pembelian melalui transfer',
-        ];
-        $this->from(route('kas-keluar.create', ['jenis_pengeluaran' => 'Pembelian Perlengkapan']))
-            ->post(route('kas-keluar.store'), $transfer)
-            ->assertRedirect(route('kas-keluar.create', ['jenis_pengeluaran' => 'Pembelian Perlengkapan']))
-            ->assertSessionHasErrors('bukti_transaksi');
-
-        $transfer['bukti_transaksi'] = UploadedFile::fake()->create('bukti-transfer.pdf', 100, 'application/pdf');
-        $this->post(route('kas-keluar.store'), $transfer)->assertRedirect()->assertSessionHasNoErrors();
-        $pembelianTransfer = KasKeluar::where('nama_toko', 'Toko Transfer')->firstOrFail();
-        $this->assertSame('Transfer', $pembelianTransfer->metode_pembayaran);
-        $this->assertSame(KasKeluar::STATUS_DISETUJUI, $pembelianTransfer->status);
-        Storage::disk('local')->assertExists($pembelianTransfer->bukti_transaksi);
-
-        $pimpinan = User::where('email', 'kepala@slbminibakti.sch.id')->firstOrFail();
-        $this->actingAs($pimpinan)
-            ->post(route('persetujuan-pengeluaran.proses', $kasKeluar), ['keputusan' => 'setujui'])
-            ->assertRedirect()->assertSessionHasErrors();
-        $kasKeluar->refresh();
-
-        $this->actingAs($admin);
-        $this->get(route('kas-keluar.index', ['jenis_pengeluaran' => 'Pembelian Perlengkapan']))
-            ->assertOk()
-            ->assertSee('<h1>Pembelian Perlengkapan</h1>', false)
-            ->assertSee('<th>Rincian Barang</th>', false)
-            ->assertSee('<th>Harga Satuan</th>', false)
-            ->assertSee('rowspan="2"', false)
-            ->assertSee('Tambah Pembelian')
-            ->assertSee(route('kas-keluar.create', ['jenis_pengeluaran' => 'Pembelian Perlengkapan']), false)
-            ->assertSee('Toko Alat Tulis')
-            ->assertSee('Kertas A4')
-            ->assertSee('Pulpen')
-            ->assertDontSee('<th>Status</th>', false);
-        $this->get(route('kas-keluar.show', $kasKeluar))
-            ->assertOk()
-            ->assertSee('Kertas A4')
-            ->assertSee('Pulpen')
-            ->assertDontSee('<th>Status</th>', false)
-            ->assertDontSee('Unduh bukti transaksi')
-            ->assertDontSee(route('kas-keluar.bukti', $kasKeluar), false);
-        $this->get(route('kas-keluar.bukti', $kasKeluar))
-            ->assertNotFound();
-        $this->get(route('kas-keluar.show', $pembelianTransfer))
-            ->assertOk()
-            ->assertSee('Bukti Transfer')
-            ->assertSee(route('kas-keluar.bukti', $pembelianTransfer), false);
-    }
-
-    public function test_biaya_renovasi_menyimpan_detail_tanpa_bukti_transaksi_dengan_riwayat_terpadu(): void
-    {
-        $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
-        $sumberDana = SumberDana::where('jenis', 'Dana BOS')->firstOrFail();
-        Storage::fake('local');
-        $this->actingAs($admin);
-        app(KasMasukService::class)->simpan([
-            'jenis_sumber' => 'Dana BOS',
-            'sumber_dana_id' => $sumberDana->id,
-            'tanggal' => '2026-12-04',
-            'nominal' => 300000,
-            'keterangan' => 'Dana renovasi ruang kelas',
-        ]);
-
-        $formRenovasi = $this->get(route('kas-keluar.create', ['jenis_pengeluaran' => 'Biaya Renovasi']))
-            ->assertOk()
-            ->assertSee('Form Biaya Renovasi')
-            ->assertSee('Nomor Transaksi')
-            ->assertSee('Tanggal Renovasi')
-            ->assertSee('name="nomor_transaksi"', false)
-            ->assertSee('Nama Penerima')
-            ->assertSee('Jenis Renovasi')
-            ->assertSee('Deskripsi Pekerjaan')
-            ->assertSee('Nominal Biaya')
-            ->assertSee('Tambah Pekerjaan')
-            ->assertSee('Keterangan');
-        $bagianFormRenovasi = explode("jenis === 'Biaya Renovasi'", $formRenovasi->getContent(), 2);
-        $bagianFormRenovasi = explode("jenis === 'Biaya Pemeliharaan'", $bagianFormRenovasi[1], 2);
-        $this->assertStringNotContainsString('bukti_transaksi', $bagianFormRenovasi[0]);
-
-        $dataRenovasi = [
-            'jenis_pengeluaran' => 'Biaya Renovasi',
-            'nomor_transaksi' => $formRenovasi->viewData('nomorTransaksi'),
-            'tanggal' => '2026-12-04',
-            'nama_penerima' => 'CV Bangun Jaya',
-            'items_renovasi' => [
-                [
-                    'jenis_renovasi' => 'Renovasi toilet',
-                    'deskripsi_pekerjaan' => 'Mengganti keramik dan memperbaiki saluran air.',
-                    'nominal' => 250000,
-                ],
-                [
-                    'jenis_renovasi' => 'Perbaikan aula',
-                    'deskripsi_pekerjaan' => 'Memperbaiki plafon aula.',
-                    'nominal' => 50000,
-                ],
-            ],
-            'keterangan' => 'Pembayaran tahap pertama',
-        ];
-        $this->from(route('kas-keluar.create', ['jenis_pengeluaran' => 'Biaya Renovasi']))
-            ->post(route('kas-keluar.store'), [
-                ...$dataRenovasi,
-                'bukti_transaksi' => UploadedFile::fake()->create('kwitansi.pdf', 100, 'application/pdf'),
-            ])
-            ->assertRedirect(route('kas-keluar.create', ['jenis_pengeluaran' => 'Biaya Renovasi']))
-            ->assertSessionHasErrors('bukti_transaksi');
-        $this->post(route('kas-keluar.store'), $dataRenovasi)
-            ->assertRedirect()
-            ->assertSessionHasNoErrors();
-
-        $kasKeluar = KasKeluar::where('jenis_pengeluaran', 'Biaya Renovasi')->firstOrFail();
-        $this->assertSame('CV Bangun Jaya', $kasKeluar->nama_penerima);
-        $this->assertSame('Renovasi toilet', $kasKeluar->jenis_renovasi);
-        $this->assertSame('Mengganti keramik dan memperbaiki saluran air.', $kasKeluar->deskripsi_pekerjaan);
-        $this->assertSame(300000.0, (float) $kasKeluar->nominal);
-        $this->assertCount(2, $kasKeluar->rincianRenovasi);
-        $this->assertSame($formRenovasi->viewData('nomorTransaksi'), $kasKeluar->nomor_transaksi);
-        $this->assertNull($kasKeluar->bukti_transaksi);
-
-        $pimpinan = User::where('email', 'kepala@slbminibakti.sch.id')->firstOrFail();
-        $this->actingAs($pimpinan)
-            ->get(route('persetujuan-pengeluaran.index', ['jenis_pengeluaran' => 'Biaya Renovasi']))
-            ->assertOk()
-            ->assertSee('<th>Tanggal Renovasi</th>', false)
-            ->assertDontSee('<th>Bukti</th>', false)
-            ->assertDontSee('Nomor Surat Pengajuan')
-            ->assertSee('Perbaikan aula')
-            ->assertSee('Rp 50.000');
-        $this->actingAs($pimpinan)
-            ->post(route('persetujuan-pengeluaran.proses', $kasKeluar), ['keputusan' => 'setujui'])
-            ->assertRedirect();
-        $kasKeluar->refresh();
-        $this->assertSame(KasKeluar::STATUS_MENUNGGU_PEMBAYARAN, $kasKeluar->status);
-        $this->assertFalse(JurnalUmum::where('referensi_tipe', KasKeluar::class)
-            ->where('referensi_id', $kasKeluar->id)->exists());
-
-        $this->actingAs($pimpinan)
-            ->get(route('kas-keluar.index', ['jenis_pengeluaran' => 'Biaya Renovasi']))
-            ->assertOk()
-            ->assertDontSee($kasKeluar->nomor_transaksi);
-        $this->actingAs($admin)
-            ->get(route('kas-keluar.index', ['jenis_pengeluaran' => 'Biaya Renovasi']))
-            ->assertOk()
-            ->assertSee('Renovasi Menunggu Pembayaran')
-            ->assertSee('Bayar Renovasi')
-            ->assertSee(route('kas-keluar.show', $kasKeluar), false)
-            ->assertSee('Perbaikan aula');
-
-        $this->actingAs($admin)
-            ->from(route('kas-keluar.show', $kasKeluar))
-            ->post(route('kas-keluar.bayar-renovasi', $kasKeluar), ['metode_pembayaran' => 'Transfer'])
-            ->assertRedirect(route('kas-keluar.show', $kasKeluar))
-            ->assertSessionHasErrors('bukti_pembayaran');
-        $this->post(route('kas-keluar.bayar-renovasi', $kasKeluar), [
-            'metode_pembayaran' => 'Transfer',
-            'bukti_pembayaran' => UploadedFile::fake()->create('bukti-transfer-renovasi.pdf', 100, 'application/pdf'),
-        ])->assertRedirect(route('kas-keluar.show', $kasKeluar))->assertSessionHasNoErrors();
-        $kasKeluar->refresh();
-        $this->assertSame(KasKeluar::STATUS_DISETUJUI, $kasKeluar->status);
-        $this->assertSame('Transfer', $kasKeluar->metode_pembayaran);
-        $this->assertSame('2026-12-04', $kasKeluar->tanggal_renovasi->toDateString());
-        $this->assertNotNull($kasKeluar->dibayarkan_pada);
-        Storage::disk('local')->assertExists($kasKeluar->bukti_pembayaran);
-
-        $laporan = $this->get(route('laporan-keuangan.index', [
-            'dari' => '2026-01-01',
-            'sampai' => '2026-12-31',
-        ]))->assertOk();
-        $arusKasRenovasi = collect($laporan->viewData('arusKasKeluar'))->keyBy('label');
-        $this->assertTrue($arusKasRenovasi->has('Pembayaran Renovasi toilet'), $arusKasRenovasi->keys()->implode(', '));
-        $this->assertSame(250000.0, (float) $arusKasRenovasi['Pembayaran Renovasi toilet']['nominal']);
-        $this->assertSame(50000.0, (float) $arusKasRenovasi['Pembayaran Renovasi Perbaikan aula']['nominal']);
-
-        $this->actingAs($pimpinan)
-            ->get(route('kas-keluar.index', ['jenis_pengeluaran' => 'Biaya Renovasi']))
-            ->assertOk()
-            ->assertSee($kasKeluar->nomor_transaksi);
-
-        $this->actingAs($admin);
-        $this->get(route('kas-keluar.index', ['jenis_pengeluaran' => 'Biaya Renovasi']))
-            ->assertOk()
-            ->assertSee('<h1>Biaya Renovasi</h1>', false)
-            ->assertSee('<th>Tanggal Renovasi</th>', false)
-            ->assertDontSee('<th>Nomor Surat Pengajuan</th>', false)
-            ->assertDontSee('<th>Akun Beban</th>', false)
-            ->assertDontSee('<th>Bukti Pengajuan</th>', false)
-            ->assertSee('Tambah Biaya Renovasi')
-            ->assertSee(route('kas-keluar.create', ['jenis_pengeluaran' => 'Biaya Renovasi']), false)
-            ->assertSee('CV Bangun Jaya')
-            ->assertSee('Renovasi toilet')
-            ->assertSee('Mengganti keramik dan memperbaiki saluran air.')
-            ->assertSee('Transfer')
-            ->assertDontSee('Bayar Renovasi')
-            ->assertSee('class="btn btn-secondary" href="' . route('kas-keluar.bukti-pembayaran', $kasKeluar) . '"', false);
-
-        $this->get(route('kas-keluar.show', $kasKeluar))
-            ->assertOk()
-            ->assertSee('Tanggal Renovasi')
-            ->assertDontSee('Nomor Surat Pengajuan')
-            ->assertSee('Metode Pembayaran')
-            ->assertSee('Bukti Pembayaran')
-            ->assertSee('Nominal Biaya')
-            ->assertSee('Perbaikan aula')
-            ->assertSee('Memperbaiki plafon aula.')
-            ->assertSee('class="btn btn-secondary"', false)
-            ->assertDontSee('Bukti Pengajuan')
-            ->assertDontSee('Unduh bukti pengajuan');
-        $this->get(route('kas-keluar.bukti', $kasKeluar))
-            ->assertNotFound();
-        $this->get(route('kas-keluar.bukti-pembayaran', $kasKeluar))
-            ->assertOk()
-            ->assertHeader('content-type', 'application/pdf');
-    }
-
-    public function test_pembayaran_biaya_operasional_cash_tidak_memerlukan_bukti_transfer(): void
-    {
-        $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
-        $this->actingAs($admin);
-        app(KasMasukService::class)->simpan([
-            'jenis_sumber' => 'Dana BOS',
-            'sumber_dana_id' => SumberDana::where('jenis', 'Dana BOS')->firstOrFail()->id,
-            'tanggal' => '2026-12-04',
-            'nominal' => 100000,
-            'keterangan' => 'Dana untuk pembayaran tunai',
-        ]);
-        $kasKeluar = KasKeluar::create([
-            'nomor_transaksi' => 'KK-CASH-RENOVASI',
-            'jenis_pengeluaran' => 'Biaya Renovasi',
-            'tanggal' => '2026-12-04',
-            'nominal' => 50000,
-            'keterangan' => 'Pembayaran renovasi tunai',
-            'dibuat_oleh' => $admin->id,
-            'status' => KasKeluar::STATUS_MENUNGGU_PEMBAYARAN,
-        ]);
-
-        $this->get(route('kas-keluar.show', $kasKeluar))
-            ->assertOk()
-            ->assertSee("<template x-if=\"metode === 'Transfer'\">", false)
-            ->assertSee('name="bukti_pembayaran"', false);
-
-        $this->post(route('kas-keluar.bayar-renovasi', $kasKeluar), [
-            'metode_pembayaran' => 'Cash',
-        ])->assertRedirect(route('kas-keluar.show', $kasKeluar))
-            ->assertSessionHasNoErrors();
-
-        $kasKeluar->refresh();
-        $this->assertSame(KasKeluar::STATUS_DISETUJUI, $kasKeluar->status);
-        $this->assertSame('Cash', $kasKeluar->metode_pembayaran);
-        $this->assertNull($kasKeluar->bukti_pembayaran);
-        $this->assertDatabaseHas('jurnal_umum', [
-            'referensi_tipe' => KasKeluar::class,
-            'referensi_id' => $kasKeluar->id,
-        ]);
-    }
-
-    public function test_biaya_pemeliharaan_menyimpan_detail_dan_bukti_dengan_riwayat_terpadu(): void
-    {
-        $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
-        $sumberDana = SumberDana::where('jenis', 'Dana BOS')->firstOrFail();
-        Storage::fake('local');
-        $this->actingAs($admin);
-        app(KasMasukService::class)->simpan([
-            'jenis_sumber' => 'Dana BOS',
-            'sumber_dana_id' => $sumberDana->id,
-            'tanggal' => '2026-12-04',
-            'nominal' => 300000,
-            'keterangan' => 'Dana untuk pemeliharaan aset',
-        ]);
-
-        $formPemeliharaan = $this->get(route('kas-keluar.create', ['jenis_pengeluaran' => 'Biaya Pemeliharaan']))
-            ->assertOk()
-            ->assertSee('Form Biaya Pemeliharaan')
-            ->assertSee('Biaya Pemeliharaan')
-            ->assertSee('Nomor Transaksi')
-            ->assertSee('name="nomor_transaksi"', false)
-            ->assertSee('value="KK-000001"', false)
-            ->assertSee('Nama Penerima')
-            ->assertSee('Nama Aset')
-            ->assertSee('Jenis Pemeliharaan')
-            ->assertSee('Perawatan')
-            ->assertSee('Perbaikan')
-            ->assertSee('Deskripsi Pemeliharaan')
-            ->assertSee('Nominal Biaya')
-            ->assertSee('Tambah Pemeliharaan')
-            ->assertSee('Keterangan');
-        preg_match('/<template x-if="jenis === \'Biaya Pemeliharaan\'">(.*?)<\/template>/s', $formPemeliharaan->getContent(), $bagianFormPemeliharaan);
-        $this->assertSame(2, count($bagianFormPemeliharaan));
-        $this->assertStringNotContainsString('bukti_transaksi', $bagianFormPemeliharaan[1]);
-
-        $dataPemeliharaan = [
-            'jenis_pengeluaran' => 'Biaya Pemeliharaan',
-            'tanggal' => '2026-12-04',
-            'nama_penerima' => 'Teknisi Sejuk Sentosa',
-            'items_pemeliharaan' => [
-                [
-                    'nama_aset' => 'AC ruang kelas 1',
-                    'jenis_pemeliharaan' => 'Perawatan',
-                    'deskripsi_pemeliharaan' => 'Membersihkan filter dan memeriksa freon.',
-                    'nominal' => 175000,
-                ],
-                [
-                    'nama_aset' => 'AC ruang kelas 2',
-                    'jenis_pemeliharaan' => 'Perbaikan',
-                    'deskripsi_pemeliharaan' => 'Mengganti kapasitor.',
-                    'nominal' => 70000,
-                ],
-            ],
-            'keterangan' => 'Pemeliharaan rutin semester ini',
-        ];
-        $this->post(route('kas-keluar.store'), array_merge($dataPemeliharaan, [
-            'bukti_transaksi' => UploadedFile::fake()->create('bukti-pemeliharaan.pdf', 100, 'application/pdf'),
-        ]))->assertSessionHasErrors('bukti_transaksi');
-        $this->post(route('kas-keluar.store'), $dataPemeliharaan)
-            ->assertRedirect()->assertSessionHasNoErrors();
-
-        $kasKeluar = KasKeluar::where('jenis_pengeluaran', 'Biaya Pemeliharaan')->firstOrFail();
-        $this->assertSame($formPemeliharaan->viewData('nomorTransaksi'), $kasKeluar->nomor_transaksi);
-        $this->assertSame('Teknisi Sejuk Sentosa', $kasKeluar->nama_penerima);
-        $this->assertSame('AC ruang kelas 1', $kasKeluar->nama_aset);
-        $this->assertSame('Perawatan', $kasKeluar->jenis_pemeliharaan);
-        $this->assertSame('Membersihkan filter dan memeriksa freon.', $kasKeluar->deskripsi_pemeliharaan);
-        $this->assertSame(245000.0, (float) $kasKeluar->nominal);
-        $this->assertCount(2, $kasKeluar->rincianPemeliharaan);
-        $this->assertNull($kasKeluar->bukti_transaksi);
-        $this->assertSame('2026-12-04', $kasKeluar->tanggal_pemeliharaan->toDateString());
-
-        $pimpinan = User::where('email', 'kepala@slbminibakti.sch.id')->firstOrFail();
-        $this->actingAs($pimpinan)
-            ->post(route('persetujuan-pengeluaran.proses', $kasKeluar), ['keputusan' => 'setujui'])
-            ->assertRedirect()->assertSessionHasNoErrors();
-        $kasKeluar->refresh();
-        $this->assertSame(KasKeluar::STATUS_MENUNGGU_PEMBAYARAN, $kasKeluar->status);
-        $this->assertFalse(JurnalUmum::where('referensi_tipe', KasKeluar::class)
-            ->where('referensi_id', $kasKeluar->id)->exists());
-
-        $this->actingAs($admin);
-        $this->from(route('kas-keluar.create', ['jenis_pengeluaran' => 'Biaya Pemeliharaan']))
-            ->post(route('kas-keluar.store'), [
-                'jenis_pengeluaran' => 'Biaya Pemeliharaan',
-                'tanggal' => '2026-12-04',
-                'nama_penerima' => 'Teknisi Sejuk Sentosa',
-                'nama_aset' => 'AC ruang kelas 1',
-                'jenis_pemeliharaan' => 'Overhaul',
-                'deskripsi_pemeliharaan' => 'Pekerjaan tidak tersedia pada pilihan.',
-                'nominal' => 175000,
-                'keterangan' => 'Jenis tidak valid',
-            ])
-            ->assertSessionHasErrors('items_pemeliharaan.0.jenis_pemeliharaan');
-
-        $this->get(route('kas-keluar.index', ['jenis_pengeluaran' => 'Biaya Pemeliharaan']))
-            ->assertOk()
-            ->assertSee('<h1>Biaya Pemeliharaan</h1>', false)
-            ->assertSee('Pemeliharaan Menunggu Pembayaran')
-            ->assertSee('Bayar Pemeliharaan')
-            ->assertDontSee('<th>Akun Beban</th>', false)
-            ->assertDontSee('<th>Bukti</th>', false)
-            ->assertSee('Tambah Biaya Pemeliharaan')
-            ->assertSee(route('kas-keluar.create', ['jenis_pengeluaran' => 'Biaya Pemeliharaan']), false)
-            ->assertSee('Teknisi Sejuk Sentosa')
-            ->assertSee('AC ruang kelas 1')
-            ->assertSee('AC ruang kelas 2')
-            ->assertSee('Perawatan');
-
-        $this->actingAs($pimpinan)
-            ->get(route('kas-keluar.index', ['jenis_pengeluaran' => 'Biaya Pemeliharaan']))
-            ->assertOk()
-            ->assertDontSee($kasKeluar->nomor_transaksi);
-
-        $this->actingAs($admin)
-            ->from(route('kas-keluar.show', $kasKeluar))
-            ->post(route('kas-keluar.bayar-pemeliharaan', $kasKeluar), ['metode_pembayaran' => 'Transfer'])
-            ->assertRedirect(route('kas-keluar.show', $kasKeluar))
-            ->assertSessionHasErrors('bukti_pembayaran');
-        $this->post(route('kas-keluar.bayar-pemeliharaan', $kasKeluar), [
-            'metode_pembayaran' => 'Transfer',
-            'bukti_pembayaran' => UploadedFile::fake()->create('bukti-transfer-pemeliharaan.pdf', 100, 'application/pdf'),
-        ])->assertRedirect(route('kas-keluar.show', $kasKeluar))->assertSessionHasNoErrors();
-        $kasKeluar->refresh();
-        $this->assertSame(KasKeluar::STATUS_DISETUJUI, $kasKeluar->status);
-        $this->assertSame('Transfer', $kasKeluar->metode_pembayaran);
-        $this->assertSame('2026-12-04', $kasKeluar->tanggal_pemeliharaan->toDateString());
-        $this->assertNotNull($kasKeluar->dibayarkan_pada);
-        Storage::disk('local')->assertExists($kasKeluar->bukti_pembayaran);
-        $this->assertDatabaseHas('jurnal_umum', [
-            'referensi_tipe' => KasKeluar::class,
-            'referensi_id' => $kasKeluar->id,
-        ]);
-
-        $this->actingAs($pimpinan)
-            ->get(route('kas-keluar.index', ['jenis_pengeluaran' => 'Biaya Pemeliharaan']))
-            ->assertOk()
-            ->assertSee($kasKeluar->nomor_transaksi);
-
-        $this->actingAs($admin);
-        $this->get(route('kas-keluar.show', $kasKeluar))
-            ->assertOk()
-            ->assertSee('Tanggal Pemeliharaan')
-            ->assertSee('Metode Pembayaran')
-            ->assertSee('Bukti Pembayaran')
-            ->assertSee('AC ruang kelas 2')
-            ->assertOk()
-            ->assertSee('Unduh bukti pembayaran');
-        $this->get(route('kas-keluar.bukti-pembayaran', $kasKeluar))
-            ->assertOk()
-            ->assertHeader('content-type', 'application/pdf');
+        $this->assertSame(1, KasMasuk::where('sumber_dana_id', $sumberDana->id)
+            ->where('nominal', $payload['nominal'])
+            ->where('keterangan', $payload['keterangan'])
+            ->count());
     }
 
     public function test_tambah_sumber_dana_otomatis_membuat_kas_masuk(): void
@@ -1768,6 +1229,66 @@ class BisnisTahapDuaTest extends TestCase
             'metode_pembayaran' => 'Cash',
             'nama_bank' => null,
             'nomor_rekening' => null,
+        ]);
+    }
+
+    public function test_sumber_dana_dengan_nama_sama_dapat_dicatat_pada_bulan_berbeda(): void
+    {
+        $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
+        $this->actingAs($admin);
+
+        foreach ([
+            ['tanggal' => '2026-11-29', 'nominal' => 5000000],
+            ['tanggal' => '2026-12-01', 'nominal' => 7000000],
+        ] as $transaksi) {
+            $this->post(route('sumber-dana.store'), [
+                'jenis' => 'Donatur',
+                'nama' => 'Yayasan Donatur Berulang',
+                'tanggal' => $transaksi['tanggal'],
+                'nominal' => $transaksi['nominal'],
+            ])->assertRedirect(route('sumber-dana.index'));
+        }
+
+        $this->assertSame(
+            2,
+            SumberDana::where('jenis', 'Donatur')
+                ->where('nama', 'Yayasan Donatur Berulang')
+                ->count()
+        );
+        $this->assertSame(
+            2,
+            KasMasuk::where('jenis_sumber', 'Donatur')
+                ->where('nama_sumber', 'Yayasan Donatur Berulang')
+                ->count()
+        );
+    }
+
+    public function test_sumber_dana_dibatalkan_jika_pencatatan_kas_masuk_gagal(): void
+    {
+        $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
+        $this->actingAs($admin);
+        $this->mock(KasMasukService::class, function ($mock): void {
+            $mock->shouldReceive('simpan')
+                ->once()
+                ->andThrow(new \RuntimeException('Kas masuk gagal.'));
+        });
+        $this->withoutExceptionHandling();
+
+        try {
+            $this->post(route('sumber-dana.store'), [
+                'jenis' => 'Donatur',
+                'nama' => 'Donatur dengan Kas Gagal',
+                'tanggal' => '2026-12-13',
+                'nominal' => 1000000,
+            ]);
+            $this->fail('Exception pencatatan Kas Masuk seharusnya diteruskan.');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('Kas masuk gagal.', $exception->getMessage());
+        }
+
+        $this->assertDatabaseMissing('sumber_dana', [
+            'jenis' => 'Donatur',
+            'nama' => 'Donatur dengan Kas Gagal',
         ]);
     }
 

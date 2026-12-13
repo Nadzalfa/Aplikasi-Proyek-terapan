@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'SIPEBAKTI')</title>
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v={{ filemtime(public_path('css/app.css')) }}">
     @livewireStyles
 </head>
 <body x-data="{ sidebar: false }">
@@ -45,7 +45,6 @@
                     <a href="{{ route('kas-masuk.index') }}" class="{{ request()->routeIs('kas-masuk.*') ? 'active' : '' }}">Riwayat Kas Masuk</a>
                     <div class="nav-heading">Pengeluaran</div>
                     <a href="{{ route('persetujuan-penggajian.index') }}" class="{{ request()->routeIs('persetujuan-penggajian.*') ? 'active' : '' }}">Persetujuan Penggajian</a>
-                    <a href="{{ route('kas-keluar.index', ['jenis_pengeluaran' => 'Biaya Penggajian']) }}">Biaya Penggajian</a>
                     <a href="{{ route('kas-keluar.index') }}" class="{{ request()->routeIs('kas-keluar.*') ? 'active' : '' }}">Riwayat Kas Keluar</a>
                     <div class="nav-heading">Laporan</div>
                     <a href="{{ route('jurnal.index') }}" class="{{ request()->routeIs('jurnal.*') ? 'active' : '' }}">Jurnal Umum</a>

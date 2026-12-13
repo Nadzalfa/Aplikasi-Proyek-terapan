@@ -1,7 +1,7 @@
 @extends('layouts.app') @section('title','Perbaiki Penggajian') @section('content')
 <div class="page-title"><h1>Perbaiki Penggajian</h1><a class="btn btn-secondary" href="{{ route('penggajian.show',$detail->periode) }}">Kembali</a></div>
 <div class="card card-pad">
-    <h2>{{ $detail->pegawai->nama }}</h2>
+    <h2>{{ $detail->pegawai?->nama ?? ('Data pegawai tidak ditemukan (ID: ' . $detail->pegawai_id . ')') }}</h2>
     <p>Periode {{ $detail->periode->bulan }}/{{ $detail->periode->tahun }}</p>
     <div class="badge badge-danger">Alasan penolakan: {{ $detail->alasan_penolakan ?: 'Tidak ada alasan yang dicatat.' }}</div>
     <p>Periksa dan perbaiki nominal di bawah ini. Setelah disimpan, penggajian akan diajukan ulang kepada Kepala Sekolah untuk persetujuan.</p>

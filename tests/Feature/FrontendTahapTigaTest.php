@@ -9,6 +9,7 @@ use App\Models\Siswa;
 use App\Models\SumberDana;
 use App\Services\PencatatanJurnalService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class FrontendTahapTigaTest extends TestCase
@@ -44,6 +45,19 @@ class FrontendTahapTigaTest extends TestCase
             ->assertOk()
             ->assertSee('images/sipebakti-mark.jpg')
             ->assertSee('class="brand-logo"', false);
+    }
+
+    public function test_login_password_plaintext_tidak_memicu_error_500(): void
+    {
+        DB::table('users')->where('email', 'bendahara@slbminibakti.sch.id')->update([
+            'password' => 'admin123',
+        ]);
+
+        $this->post('/login', [
+            'email' => 'bendahara@slbminibakti.sch.id',
+            'password' => 'admin123',
+        ])
+            ->assertSessionHasErrors('email');
     }
 
     public function test_akun_seeded_menggunakan_hash_password_bcrypt(): void
@@ -255,13 +269,16 @@ class FrontendTahapTigaTest extends TestCase
         $this->assertDatabaseMissing('siswa', ['nis' => '2026998']);
     }
 
-    public function test_nama_bank_harus_dipilih_dari_daftar_dan_bank_lama_tetap_dapat_diedit(): void
+    public function test_metode_pembayaran_guru_mengatur_bank_dan_rekening(): void
     {
         $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
 
         $this->actingAs($admin)->get('/pegawai/create')
             ->assertOk()
-            ->assertSee('<select name="nama_bank">', false)
+            ->assertSee('<select name="metode_pembayaran"', false)
+            ->assertSee('value="Cash"', false)
+            ->assertSee('value="Transfer"', false)
+            ->assertSee('<select name="nama_bank" required>', false)
             ->assertSee('value="BCA"', false)
             ->assertSee('value="BRI"', false)
             ->assertSee('value="Bank Mandiri"', false);
@@ -269,23 +286,56 @@ class FrontendTahapTigaTest extends TestCase
         $this->post('/pegawai', [
             'nama' => 'Guru dengan BCA',
             'jabatan' => 'Guru',
+            'metode_pembayaran' => 'Transfer',
             'nama_bank' => 'BCA',
-        ])->assertRedirect('/pegawai');
-        $this->assertDatabaseHas('pegawai', ['nama' => 'Guru dengan BCA', 'nama_bank' => 'BCA']);
+            'nomor_rekening' => '123456789',
+        ])->assertRedirect('/pegawai')->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('pegawai', [
+            'nama' => 'Guru dengan BCA',
+            'metode_pembayaran' => 'Transfer',
+            'nama_bank' => 'BCA',
+            'nomor_rekening' => '123456789',
+        ]);
+
+        $this->from('/pegawai/create')->post('/pegawai', [
+            'nama' => 'Guru Transfer Belum Lengkap',
+            'jabatan' => 'Guru',
+            'metode_pembayaran' => 'Transfer',
+        ])->assertRedirect('/pegawai/create')
+            ->assertSessionHasErrors(['nama_bank', 'nomor_rekening']);
 
         $this->from('/pegawai/create')->post('/pegawai', [
             'nama' => 'Guru dengan Bank Bebas',
             'jabatan' => 'Guru',
+            'metode_pembayaran' => 'Transfer',
             'nama_bank' => 'Bank Bebas',
+            'nomor_rekening' => '987654321',
         ])->assertRedirect('/pegawai/create')->assertSessionHasErrors('nama_bank');
         $this->assertDatabaseMissing('pegawai', ['nama' => 'Guru dengan Bank Bebas']);
+
+        $this->post('/pegawai', [
+            'nama' => 'Guru Cash',
+            'jabatan' => 'Guru',
+            'metode_pembayaran' => 'Cash',
+            'nama_bank' => 'BCA',
+            'nomor_rekening' => '111222333',
+        ])->assertRedirect('/pegawai')->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('pegawai', [
+            'nama' => 'Guru Cash',
+            'metode_pembayaran' => 'Cash',
+            'nama_bank' => null,
+            'nomor_rekening' => null,
+        ]);
+
         $this->get('/pegawai/create')->assertOk();
 
         $pegawaiLama = Pegawai::create([
             'nip' => 'LEGACY-001',
             'nama' => 'Pegawai dengan Bank Lama',
             'jabatan' => 'Guru',
+            'metode_pembayaran' => 'Transfer',
             'nama_bank' => 'Bank Lama',
+            'nomor_rekening' => '12345000',
             'aktif' => true,
         ]);
         $this->get('/pegawai/' . $pegawaiLama->id . '/edit')
@@ -295,8 +345,22 @@ class FrontendTahapTigaTest extends TestCase
         $this->put('/pegawai/' . $pegawaiLama->id, [
             'nama' => 'Pegawai dengan Bank Lama',
             'jabatan' => 'Guru',
+            'metode_pembayaran' => 'Transfer',
             'nama_bank' => 'Bank Lama',
-        ])->assertRedirect('/pegawai');
+            'nomor_rekening' => '12345000',
+        ])->assertRedirect('/pegawai')->assertSessionHasNoErrors();
+
+        $this->put('/pegawai/' . $pegawaiLama->id, [
+            'nama' => 'Pegawai dengan Bank Lama',
+            'jabatan' => 'Guru',
+            'metode_pembayaran' => 'Cash',
+        ])->assertRedirect('/pegawai')->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('pegawai', [
+            'id' => $pegawaiLama->id,
+            'metode_pembayaran' => 'Cash',
+            'nama_bank' => null,
+            'nomor_rekening' => null,
+        ]);
     }
 
     public function test_admin_dapat_membuka_halaman_modul_utama(): void
@@ -335,6 +399,20 @@ class FrontendTahapTigaTest extends TestCase
         $this->actingAs($admin)->get('/log-aktivitas')->assertNotFound();
     }
 
+    public function test_kas_keluar_hanya_menyediakan_riwayat_pembayaran_penggajian(): void
+    {
+        $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->get(route('kas-keluar.index'))
+            ->assertOk()
+            ->assertSee('Riwayat Kas Keluar')
+            ->assertDontSee('Tambah Pengeluaran');
+
+        $this->get('/kas-keluar/create')->assertNotFound();
+        $this->post('/kas-keluar')->assertMethodNotAllowed();
+    }
+
     public function test_jurnal_umum_menampilkan_baris_debit_kredit_dan_total(): void
     {
         $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
@@ -358,7 +436,11 @@ class FrontendTahapTigaTest extends TestCase
             ->assertSee('Unduh PDF')
             ->assertSee(route('jurnal.pdf'), false)
             ->assertDontSee('Tambah Jurnal Manual')
-            ->assertSee('<th>Tgl</th><th>Perkiraan</th><th>Ref.</th><th>Debet</th><th>Kredit</th>', false)
+            ->assertSee('<th>Tgl</th>', false)
+            ->assertSee('<th>Perkiraan</th>', false)
+            ->assertSee('<th>Ref.</th>', false)
+            ->assertSee('<th>Debet</th>', false)
+            ->assertSee('<th>Kredit</th>', false)
             ->assertSee('SIPEBAKTI')
             ->assertSee('Semua Periode')
             ->assertSee('Halaman: 1')
@@ -407,7 +489,7 @@ class FrontendTahapTigaTest extends TestCase
             ->assertSee('Penerimaan')
             ->assertSee('Pengeluaran')
             ->assertSee('Laporan')
-            ->assertSee('Biaya Penggajian')
+            ->assertDontSee(route('pembayaran-penggajian.index'), false)
             ->assertDontSee('Pembelian Perlengkapan')
             ->assertDontSee('Biaya Operasional')
             ->assertDontSee('Biaya Renovasi')
@@ -437,7 +519,7 @@ class FrontendTahapTigaTest extends TestCase
         $this->get('/kas-masuk/create')->assertForbidden();
         $this->post('/kas-masuk')->assertForbidden();
         $this->get('/kas-keluar/create')->assertNotFound();
-        $this->post('/kas-keluar')->assertNotFound();
+        $this->post('/kas-keluar')->assertMethodNotAllowed();
         $this->get(route('kas-keluar.index', ['jenis_pengeluaran' => 'Biaya Penggajian']))
             ->assertOk()
             ->assertSee('Riwayat Kas Keluar')
@@ -485,7 +567,8 @@ class FrontendTahapTigaTest extends TestCase
             ->assertViewIs('siswa.spp')
             ->assertSee('Pembayaran SPP')
             ->assertSee('Nama Siswa')
-            ->assertSee('Belum ada pembayaran SPP')
+            ->assertSee('Riwayat Pembayaran SPP per Siswa')
+            ->assertSee('Ahmad Rizki')
             ->assertDontSee('Edit')
             ->assertDontSee('Tambah Pembayaran');
         $this->get('/siswa/create')->assertForbidden();

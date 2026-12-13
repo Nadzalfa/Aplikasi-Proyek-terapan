@@ -50,4 +50,14 @@ class KasKeluarController extends Controller
 
         return Storage::disk('local')->download($kas_keluar->bukti_transaksi);
     }
+
+    public function downloadBuktiPembayaran(KasKeluar $kas_keluar)
+    {
+        abort_unless(
+            $kas_keluar->bukti_pembayaran && Storage::disk('local')->exists($kas_keluar->bukti_pembayaran),
+            404
+        );
+
+        return Storage::disk('local')->download($kas_keluar->bukti_pembayaran);
+    }
 }

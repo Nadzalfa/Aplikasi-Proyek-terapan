@@ -6,6 +6,8 @@ use App\Http\Requests\ProsesPersetujuanRequest;
 use App\Models\DetailPenggajian;
 use Illuminate\Support\Facades\DB;
 use App\Services\LogAktivitasService;
+use Illuminate\Http\Request;
+use InvalidArgumentException;
 
 class PersetujuanPenggajianController extends Controller
 {
@@ -15,6 +17,61 @@ class PersetujuanPenggajianController extends Controller
             'detail' => DetailPenggajian::with(['pegawai', 'periode'])
                 ->where('status', 'Menunggu Persetujuan')->latest()->paginate(20),
         ]);
+    }
+
+    public function bulk(Request $request, LogAktivitasService $log)
+    {
+        $data = $request->validate([
+            'semua' => ['sometimes', 'accepted'],
+            'detail_penggajian_ids' => ['required_without:semua', 'array', 'min:1'],
+            'detail_penggajian_ids.*' => ['required', 'integer', 'distinct', 'exists:detail_penggajian,id'],
+        ]);
+
+        $semua = (bool) ($data['semua'] ?? false);
+        $ids = $semua ? null : array_map('intval', $data['detail_penggajian_ids']);
+
+        try {
+            $jumlah = DB::transaction(function () use ($semua, $ids, $log): int {
+                $query = DetailPenggajian::with('periode')
+                    ->where('status', 'Menunggu Persetujuan')
+                    ->orderBy('id')
+                    ->lockForUpdate();
+
+                if ($ids !== null) {
+                    $query->whereIn('id', $ids);
+                }
+
+                $details = $query->get();
+                if ($details->isEmpty() || (!$semua && $details->count() !== count($ids))) {
+                    throw new InvalidArgumentException('Pilih penggajian yang masih menunggu persetujuan.');
+                }
+
+                foreach ($details as $detail) {
+                    if ((int) $detail->periode->dibuat_oleh === (int) auth()->id()) {
+                        throw new InvalidArgumentException('Pembuat periode tidak boleh menyetujui penggajiannya sendiri.');
+                    }
+
+                    $detail->update([
+                        'status' => 'Disetujui',
+                        'diproses_oleh' => auth()->id(),
+                        'diproses_pada' => now(),
+                        'alasan_penolakan' => null,
+                    ]);
+                    $log->catat(
+                        'MENYETUJUI',
+                        'Penggajian Pegawai',
+                        $detail->id,
+                        'Menyetujui gaji pegawai #' . $detail->pegawai_id
+                    );
+                }
+
+                return $details->count();
+            });
+
+            return back()->with('berhasil', "{$jumlah} gaji berhasil disetujui.");
+        } catch (InvalidArgumentException $e) {
+            return back()->withErrors(['penggajian' => $e->getMessage()]);
+        }
     }
 
     public function proses(ProsesPersetujuanRequest $request, DetailPenggajian $detail_penggajian, LogAktivitasService $log)

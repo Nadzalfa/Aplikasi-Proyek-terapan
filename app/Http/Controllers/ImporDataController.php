@@ -36,6 +36,7 @@ class ImporDataController extends Controller
         return Excel::download(new TemplateImporExcel([
             'Nama',
             'Jabatan',
+            'Metode Pembayaran',
             'Nama Bank',
             'Nomor Rekening',
             'Periode Mulai',

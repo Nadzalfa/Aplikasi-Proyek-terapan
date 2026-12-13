@@ -17,6 +17,12 @@
         @endif
     @endif
     <tr><th>Periode</th><td>{{ $kasKeluar->periode ? $kasKeluar->periode->bulan . '/' . $kasKeluar->periode->tahun : '-' }}</td></tr>
+    @if($kasKeluar->metode_pembayaran)
+        <tr><th>Metode Pembayaran</th><td>{{ $kasKeluar->metode_pembayaran }}</td></tr>
+    @endif
+    @if($kasKeluar->bukti_pembayaran)
+        <tr><th>Bukti Transfer</th><td><a href="{{ route('kas-keluar.bukti-pembayaran', $kasKeluar) }}">Unduh bukti transfer</a></td></tr>
+    @endif
     <tr><th>Akun Beban</th><td>{{ $akunBeban ? $akunBeban->kode . ' - ' . $akunBeban->nama : '-' }}</td></tr>
     <tr><th>Nominal</th><td>Rp {{ number_format($kasKeluar->nominal,0,',','.') }}</td></tr>
     <tr><th>Keterangan</th><td>{{ $kasKeluar->keterangan }}</td></tr>

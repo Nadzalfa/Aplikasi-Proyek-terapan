@@ -28,8 +28,6 @@ class SimpanKomponenGajiRequest extends FormRequest
             'tunjangan_transportasi' => ['required', 'numeric', 'min:0'],
             'tunjangan_bpjs' => ['required', 'numeric', 'min:0'],
             'tunjangan_lain' => ['required', 'numeric', 'min:0'],
-            'berlaku_mulai' => ['required', 'date'],
-            'berlaku_selesai' => ['nullable', 'date', 'after_or_equal:berlaku_mulai'],
             'aktif' => ['sometimes', 'boolean'],
         ];
     }

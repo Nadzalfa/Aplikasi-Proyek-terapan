@@ -62,16 +62,17 @@ tr:hover td { background:#fbfcfd; }
 .field.full { grid-column:1/-1; }
 .field input,.field select,.field textarea { width:100%;border:1px solid #cbd5dc;border-radius:8px;padding:10px 11px;background:#fff;font:inherit;font-weight:400; }
 .field input:focus,.field select:focus,.field textarea:focus { outline:2px solid #a9cbdc;border-color:var(--blue); }
+.field input[readonly] { background:#f3f6f8;color:#64748b;cursor:not-allowed; }
 .password-input { position:relative; }
 .password-input input { padding-right:44px; }
 .password-toggle { position:absolute;top:50%;right:5px;width:34px;height:34px;transform:translateY(-50%);display:grid;place-items:center;border:0;border-radius:6px;background:transparent;color:#64748b;cursor:pointer; }
 .password-toggle:hover { background:#edf2f5;color:var(--blue); }
 .password-toggle:focus-visible { outline:2px solid #a9cbdc;outline-offset:1px; }
 .password-toggle svg { width:19px;height:19px; }
-.alert { padding:12px 14px;border-radius:8px;margin-bottom:14px;font-size14px; }
+.alert { padding:12px 14px;border-radius:8px;margin-bottom:14px;font-size:14px; }
 .alert-success { background:#edf7f1;color:#2b6d50;border:1px solid #c8e1d3; }
 .alert-error { background:#fff3f3;color:#9a3e3e;border:1px solid #eccaca; }
-.badge { display:inline-flex;padding:4px 8px;border-radius:999px;font-size12px;font-weight700;background:#edf2f5;color:#526575; }
+.badge { display:inline-flex;padding:4px 8px;border-radius:999px;font-size:12px;font-weight:700;background:#edf2f5;color:#526575; }
 .badge-success { background:#e7f3ec;color:#2f7d5b; }
 .badge-warning { background:#fff4d9;color:#946b17; }
 .badge-danger { background:#fdeaea;color:#a84848; }
@@ -84,17 +85,31 @@ tr:hover td { background:#fbfcfd; }
 .filter-bar { display:flex;gap:10px;align-items:end;margin-bottom:14px;flex-wrap:wrap; }
 .two-col { display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:14px; }
 .actions { display:flex;gap:7px;flex-wrap:wrap; }
+.bulk-payment-card { margin-bottom:14px;padding:18px 20px; }
+.bulk-payment-heading { margin-bottom:16px; }
+.bulk-payment-heading h2 { margin:0;color:var(--navy);font-size:17px; }
+.bulk-payment-heading p { margin:5px 0 0;color:#64748b;font-size:13px; }
+.bulk-payment-controls { display:flex;align-items:end;gap:14px;flex-wrap:wrap; }
+.bulk-payment-controls > * { min-width:0; }
+.bulk-payment-method { flex:0 0 220px; }
+.bulk-payment-method select { min-height:42px; }
+.bulk-payment-proof { flex:1 1 280px; }
+.bulk-payment-proof[hidden] { display:none; }
+.bulk-payment-proof small { color:#64748b;font-size:12px;font-weight:400; }
+.field .bulk-payment-file { width:100%;min-width:0;border:1px dashed #b9c9d5;border-radius:8px;padding:8px;background:#f8fafb;font:inherit;font-weight:400; }
+.bulk-payment-file::file-selector-button { margin-right:10px;border:0;border-radius:6px;padding:7px 10px;background:var(--sky);color:var(--blue);font:inherit;font-weight:650;cursor:pointer; }
+.bulk-payment-actions { display:flex;align-items:center;gap:8px;margin-left:auto; }
 .pagination { margin-top:12px; }
 .mobile-menu { display:none; }
 .dashboard-section { margin-bottom:22px; }
 .section-heading { display:flex;align-items:center;gap:10px;margin:0 0 12px; }
-.section-heading h2 { margin:0;font-size18px; }
-.section-marker { display:inline-flex;padding:5px 9px;border-radius:999px;font-size12px;font-weight800;letter-spacing:.02em; }
+.section-heading h2 { margin:0;font-size:18px; }
+.section-marker { display:inline-flex;padding:5px 9px;border-radius:999px;font-size:12px;font-weight:800;letter-spacing:.02em; }
 .marker-master { background:#e7eff8;color:#1f5d86; }
 .marker-transaksi { background:#edf7f1;color:#2f7d5b; }
 .dashboard-link { transition:.15s;border-left:4px solid #cbd8df; }
 .dashboard-link:hover { transform:translateY(-2px);border-left-color:var(--blue); }
-.metric-action { margin-top:10px;color:#64748b;font-size12px;font-weight650; }
+.metric-action { margin-top:10px;color:#64748b;font-size:12px;font-weight:650; }
 @media(max-width:900px) {
     .app-shell { grid-template-columns:1fr; }
     .sidebar { position:fixed;z-index:30;left:-260px;width:248px;transition:.2s; }
@@ -107,5 +122,10 @@ tr:hover td { background:#fbfcfd; }
     .content { padding:16px; }
     .topbar { padding:0 16px; }
     .grid-4,.form-grid { grid-template-columns:1fr; }
+    .bulk-payment-card { padding:16px; }
+    .bulk-payment-controls { align-items:stretch; }
+    .bulk-payment-method,.bulk-payment-proof { flex:1 1 100%; }
+    .bulk-payment-actions { width:100%;margin-left:0; }
+    .bulk-payment-actions .btn { flex:1; }
     .field.full { grid-column:auto; }
 }

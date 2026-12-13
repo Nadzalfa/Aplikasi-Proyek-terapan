@@ -8,6 +8,7 @@ use App\Models\Siswa;
 use App\Models\SumberDana;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 class KasMasukService
@@ -19,6 +20,10 @@ class KasMasukService
 
     public function simpan(array $data, ?int $penggunaId = null): KasMasuk
     {
+        if ($data['jenis_sumber'] === 'SPP' && empty($data['periode_spp'])) {
+            throw new InvalidArgumentException('Periode SPP wajib diisi.');
+        }
+
         if ($data['jenis_sumber'] !== 'SPP' && (float) ($data['nominal'] ?? 0) <= 0) {
             throw new InvalidArgumentException('Nominal kas masuk harus lebih besar dari nol.');
         }
@@ -89,7 +94,7 @@ class KasMasukService
             }
 
             $kasMasuk = KasMasuk::create([
-                'nomor_transaksi' => 'KM-' . now()->format('YmdHis') . '-' . random_int(100, 999),
+                'nomor_transaksi' => 'KM-' . (string) Str::ulid(),
                 'jenis_sumber' => $data['jenis_sumber'],
                 'jenjang' => $siswa?->jenjang,
                 'siswa_id' => $data['jenis_sumber'] === 'SPP' ? $data['siswa_id'] : null,

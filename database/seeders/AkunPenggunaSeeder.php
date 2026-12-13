@@ -14,6 +14,8 @@ class AkunPenggunaSeeder extends Seeder
      */
     public function run(): void
     {
+        $emailBendahara = config('seeders.bendahara_email');
+        $emailKepalaSekolah = config('seeders.kepala_sekolah_email');
         $passwordBendahara = config('seeders.bendahara_password');
         $passwordKepalaSekolah = config('seeders.kepala_sekolah_password');
 
@@ -30,13 +32,13 @@ class AkunPenggunaSeeder extends Seeder
         }
 
         $admin = User::updateOrCreate(
-            ['email' => 'bendahara@slbminibakti.sch.id'],
+            ['email' => $emailBendahara],
             ['name' => 'Bendahara', 'password' => Hash::make($passwordBendahara)]
         );
         $admin->syncRoles(['Admin Keuangan']);
 
         $pimpinan = User::updateOrCreate(
-            ['email' => 'kepala@slbminibakti.sch.id'],
+            ['email' => $emailKepalaSekolah],
             ['name' => 'Kepsek', 'password' => Hash::make($passwordKepalaSekolah)]
         );
         $pimpinan->syncRoles(['Pimpinan']);

@@ -1,10 +1,22 @@
 @extends('layouts.app') @section('title','Rincian Penggajian') @section('content')
 <div class="page-title"><h1>Penggajian {{ $periode->bulan }}/{{ $periode->tahun }}</h1><a class="btn btn-secondary" href="{{ route('penggajian.index') }}">Kembali</a></div>
 <div class="grid-4"><div class="card metric"><div class="metric-label">Total Periode</div><div class="metric-value">Rp {{ number_format($periode->total_gaji,0,',','.') }}</div></div><div class="card metric"><div class="metric-label">Jumlah Pegawai</div><div class="metric-value">{{ $periode->detail->count() }}</div></div></div>
-<div class="card table-wrap" style="margin-top14px"><table><thead><tr><th>Nama Pegawai/Guru</th><th>Gaji Pokok</th><th>Transportasi</th><th>BPJS</th><th>Tunjangan Lain</th><th>Total Penghasilan</th><th>Status</th><th>Deteksi Anomali</th><th>Aksi / Slip</th></tr></thead><tbody>
+@if($periode->detail->contains('status', 'Draft'))
+    <div class="card" style="margin-top:14px">
+        <form id="bulk-ajuan-form" method="POST" action="{{ route('penggajian.ajukan-massal', $periode) }}">
+            @csrf
+            <div class="actions">
+                <button class="btn btn-primary" onclick="return confirm('Ajukan gaji yang dipilih untuk persetujuan?')">Ajukan Pilihan</button>
+                <button class="btn btn-secondary" name="semua" value="1" onclick="return confirm('Ajukan semua gaji Draft pada periode ini?')">Ajukan Semua</button>
+            </div>
+        </form>
+    </div>
+@endif
+<div class="card table-wrap" style="margin-top:14px"><table><thead><tr><th><label><input type="checkbox" id="select-all-draft" aria-label="Pilih semua gaji Draft"> Pilih Semua</label></th><th>Nama Pegawai/Guru</th><th>Gaji Pokok</th><th>Transportasi</th><th>BPJS</th><th>Tunjangan Lain</th><th>Total Penghasilan</th><th>Status</th><th>Deteksi Anomali</th><th>Aksi / Slip</th></tr></thead><tbody>
 @forelse($periode->detail as $item)
 <tr>
-    <td>{{ $item->pegawai->nama }}</td>
+    <td>@if($item->status==='Draft')<input class="draft-selection" type="checkbox" form="bulk-ajuan-form" name="detail_penggajian_ids[]" value="{{ $item->id }}" aria-label="Pilih gaji {{ $item->pegawai?->nama ?? $item->pegawai_id }}">@endif</td>
+    <td>{{ $item->pegawai?->nama ?? ('Data pegawai tidak ditemukan (ID: ' . $item->pegawai_id . ')') }}</td>
     <td>Rp {{ number_format($item->gaji_pokok,0,',','.') }}</td>
     <td>Rp {{ number_format($item->tunjangan_transportasi,0,',','.') }}</td>
     <td>Rp {{ number_format($item->tunjangan_bpjs,0,',','.') }}</td>
@@ -31,5 +43,12 @@
         @endif
     </td>
 </tr>
-@empty<tr><td colspan="9" class="empty">Tidak ada detail pegawai</td></tr>@endforelse</tbody></table></div>
+@empty<tr><td colspan="10" class="empty">Tidak ada detail pegawai</td></tr>@endforelse</tbody></table></div>
+<script>
+document.getElementById('select-all-draft')?.addEventListener('change', function () {
+    document.querySelectorAll('.draft-selection').forEach((checkbox) => {
+        checkbox.checked = this.checked;
+    });
+});
+</script>
 @endsection

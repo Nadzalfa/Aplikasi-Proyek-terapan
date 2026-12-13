@@ -58,7 +58,7 @@
                         </td>
                         <td>
                             @if($tagihan['status'] === 'Tunggakan' && auth()->user()->hasRole('Admin Keuangan') && $siswa->aktif)
-                                @if($siswa->masaAktifBerakhir())
+                                @if($siswa->dapatBayarSpp() || $siswa->masaAktifBerakhir())
                                     <a class="btn btn-primary" href="{!! route('kas-masuk.create', ['jenis_sumber' => 'SPP', 'siswa_id' => $siswa->id, 'periode_spp' => $tagihan['periode']]) !!}">Bayar</a>
                                 @else
                                     -

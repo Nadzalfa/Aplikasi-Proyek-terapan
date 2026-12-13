@@ -26,6 +26,7 @@ class PegawaiController extends Controller
     public function store(SimpanPegawaiRequest $request, LogAktivitasService $log)
     {
         $data = $request->validated();
+        $data = $this->bersihkanRekeningJikaCash($data);
         $data['periode_mulai'] ??= now()->startOfYear()->toDateString();
         $pegawai = Pegawai::create([
             ...$data,
@@ -49,6 +50,7 @@ class PegawaiController extends Controller
     public function update(SimpanPegawaiRequest $request, Pegawai $pegawai, LogAktivitasService $log)
     {
         $data = $request->validated();
+        $data = $this->bersihkanRekeningJikaCash($data);
         $data['periode_mulai'] ??= $pegawai->periode_mulai?->toDateString() ?? now()->startOfYear()->toDateString();
         if ($data['jabatan'] !== $pegawai->jabatan) {
             $data['nip'] = $this->nomorInduk->berikutnya($data['jabatan']);
@@ -89,5 +91,15 @@ class PegawaiController extends Controller
         }
 
         return $daftarBank;
+    }
+
+    private function bersihkanRekeningJikaCash(array $data): array
+    {
+        if ($data['metode_pembayaran'] === 'Cash') {
+            $data['nama_bank'] = null;
+            $data['nomor_rekening'] = null;
+        }
+
+        return $data;
     }
 }

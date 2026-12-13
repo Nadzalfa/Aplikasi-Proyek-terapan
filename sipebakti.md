@@ -69,7 +69,7 @@ Aplikasi ini adalah sistem informasi berbasis web yang dirancang khusus untuk me
 * Nama Bank dipilih melalui dropdown yang berisi BCA, BRI, BNI, Bank Mandiri, BTN, BSI, CIMB Niaga, dan Bank Danamon; pilihan bank boleh dikosongkan.
 * Mengatur nominal **Gaji Pokok** dan **Tunjangan** untuk masing-masing pegawai.
 * Komponen tunjangan untuk masing-masing pegawai dipisahkan menjadi **Transportasi**, **BPJS**, dan **Tunjangan Lainnya**.
-* Halaman **Penggajian** menggabungkan daftar/edit komponen gaji, tombol tambah komponen, generate gaji, dan riwayat penggajian dengan filter status pembayaran.
+* Halaman **Penggajian** menggabungkan daftar/edit komponen gaji, tombol tambah komponen, generate gaji, dan riwayat yang diringkas per pegawai; detail riwayat menampilkan rincian gaji setiap periode.
 * Penggajian mengambil snapshot gaji pokok dan seluruh rincian tunjangan langsung dari data pegawai/guru.
 
 ### 5.2. Modul Kas Masuk
@@ -92,10 +92,10 @@ Aplikasi ini adalah sistem informasi berbasis web yang dirancang khusus untuk me
 * Pengajuan, status persetujuan, pembayaran, transaksi Kas Keluar, dan slip dicatat secara terpisah untuk masing-masing pegawai.
 * **Deteksi Anomali Gaji:** Sistem membandingkan draf gaji bulan berjalan dengan riwayat bulan sebelumnya. Jika terdapat perubahan nominal yang tidak wajar, sistem menampilkan tanda peringatan (*warning*) untuk diperiksa kembali.
 * **Validasi Saldo Kas:** Sebelum pembayaran gaji seorang pegawai dikonfirmasi, sistem mengecek apakah saldo kas saat itu mencukupi untuk nominal gaji pegawai tersebut.
-* **Konfirmasi Pembayaran (Otomatis Kas Keluar):** Konfirmasi pembayaran mengubah status pegawai tersebut menjadi *Dibayarkan* dan membuat satu transaksi **Kas Keluar** sebesar gajinya. Pegawai lain dalam periode yang sama tidak ikut dibayar atau berubah status.
+* **Konfirmasi Pembayaran (Otomatis Kas Keluar):** Konfirmasi pembayaran mengubah status pegawai tersebut menjadi *Dibayarkan* dan membuat satu transaksi **Kas Keluar** sebesar gajinya. Pegawai lain dalam periode yang sama tidak ikut dibayar atau berubah status. Halaman Pembayaran Gaji menyediakan filter Cash/Transfer berdasarkan metode pada data pegawai. Bukti transfer diunggah pada baris pegawai terkait, sehingga transfer dicatat satu pegawai per proses; pembayaran Cash dapat dilakukan massal.
 * Kas Keluar baru hanya dapat dicatat melalui alur persetujuan dan pembayaran **Biaya Penggajian**. Pembelian perlengkapan, renovasi, dan pemeliharaan aset tidak lagi dapat dibuat. Transaksi historis dan jurnalnya tetap tersimpan serta dapat dilihat pada riwayat dan laporan.
 * Pembayaran gaji dibatasi satu kali per pegawai dalam periode penggajian.
-* Riwayat Penggajian dapat difilter berdasarkan tahun dan status pembayaran, sehingga gaji belum dibayar dari periode tahun sebelumnya dapat ditemukan.
+* Riwayat Penggajian dapat difilter berdasarkan tahun dan status pembayaran, sehingga gaji belum dibayar dari periode tahun sebelumnya dapat ditemukan. Daftar utama menampilkan satu ringkasan per pegawai, sedangkan detail pegawai menampilkan riwayat seluruh periodenya.
 * **Perbaikan Penggajian Ditolak:** Bendahara dapat memperbaiki gaji pokok dan rincian tunjangan pada baris yang ditolak. Sistem menghitung ulang total gaji dan total periode, menghapus metadata penolakan sebelumnya, lalu mengirim baris tersebut kembali ke antrean persetujuan Kepala Sekolah.
 * Jurnal pembayaran gaji otomatis menggunakan akun **Beban Penggajian** sebagai debit dan akun **Kas** sebagai kredit, keduanya diambil dari COA.
 * Form jurnal manual mengambil akun aktif dari COA dan mengelompokkannya menurut jenis akun, termasuk Pendapatan dan Beban.

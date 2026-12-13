@@ -61,6 +61,7 @@ class ImporDataMasterTest extends TestCase
             'nip' => 'GR-001',
             'nama' => 'Guru Impor',
             'jabatan' => 'Guru',
+            'metode_pembayaran' => 'Transfer',
             'nama_bank' => 'BRI',
             'nomor_rekening' => '123456789',
             'aktif' => true,
@@ -122,6 +123,6 @@ class ImporDataMasterTest extends TestCase
             }
         };
 
-        return UploadedFile::fake()->createWithContent($filename, Excel::raw($export, Excel::XLSX));
+        return UploadedFile::fake()->createWithContent($filename, Excel::raw($export, \Maatwebsite\Excel\Excel::XLSX));
     }
 }
