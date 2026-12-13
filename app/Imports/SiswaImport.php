@@ -114,6 +114,11 @@ class SiswaImport implements ToCollection, WithHeadingRow
         $hasil = [];
         foreach (['nis', 'nama', 'jenjang', 'kelas', 'jenis_kelamin', 'alamat', 'nama_wali', 'nomor_telepon', 'periode_mulai', 'periode_selesai'] as $kolom) {
             $nilai = $row[$kolom] ?? null;
+            if (in_array($kolom, ['periode_mulai', 'periode_selesai'], true)) {
+                $hasil[$kolom] = NormalisasiTanggalExcel::ubah($nilai);
+                continue;
+            }
+
             $hasil[$kolom] = is_scalar($nilai) ? trim((string) $nilai) : null;
             if ($hasil[$kolom] === '') {
                 $hasil[$kolom] = null;

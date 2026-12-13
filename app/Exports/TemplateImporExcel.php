@@ -5,6 +5,7 @@ namespace App\Exports;
 use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Concerns\WithColumnFormatting;
 use Maatwebsite\Excel\Concerns\WithHeadings;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 
 class TemplateImporExcel implements FromArray, WithColumnFormatting, WithHeadings
@@ -27,8 +28,11 @@ class TemplateImporExcel implements FromArray, WithColumnFormatting, WithHeading
     public function columnFormats(): array
     {
         $format = [];
-        foreach (range('A', chr(ord('A') + count($this->kolom) - 1)) as $kolom) {
-            $format[$kolom] = NumberFormat::FORMAT_TEXT;
+        foreach ($this->kolom as $index => $namaKolom) {
+            $kolomExcel = Coordinate::stringFromColumnIndex($index + 1);
+            $format[$kolomExcel] = in_array($namaKolom, ['Periode Mulai', 'Periode Selesai'], true)
+                ? 'yyyy-mm-dd'
+                : NumberFormat::FORMAT_TEXT;
         }
 
         return $format;

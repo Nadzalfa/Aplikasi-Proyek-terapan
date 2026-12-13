@@ -93,6 +93,11 @@ class PegawaiImport implements ToCollection, WithHeadingRow
         $hasil = [];
         foreach (['nama', 'jabatan', 'metode_pembayaran', 'nama_bank', 'nomor_rekening', 'periode_mulai', 'periode_selesai'] as $kolom) {
             $nilai = $row[$kolom] ?? null;
+            if (in_array($kolom, ['periode_mulai', 'periode_selesai'], true)) {
+                $hasil[$kolom] = NormalisasiTanggalExcel::ubah($nilai);
+                continue;
+            }
+
             $hasil[$kolom] = is_scalar($nilai) ? trim((string) $nilai) : null;
             if ($hasil[$kolom] === '') {
                 $hasil[$kolom] = null;

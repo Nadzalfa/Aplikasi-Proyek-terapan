@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Exports\TemplateImporExcel;
 use App\Models\Siswa;
 use App\Models\NominalSppJenjang;
 use App\Models\User;
@@ -10,6 +11,7 @@ use Illuminate\Http\UploadedFile;
 use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Facades\Excel;
+use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use Tests\TestCase;
 
 class ImporDataMasterTest extends TestCase
@@ -66,6 +68,52 @@ class ImporDataMasterTest extends TestCase
             'nomor_rekening' => '123456789',
             'aktif' => true,
         ]);
+    }
+
+    public function test_template_impor_menggunakan_format_teks_dan_tanggal_sesuai_kolom(): void
+    {
+        $template = new TemplateImporExcel([
+            'NIS',
+            'Nama',
+            'Alamat',
+            'Jenjang',
+            'Periode Mulai',
+            'Periode Selesai',
+        ]);
+
+        $this->assertSame([
+            'A' => \PhpOffice\PhpSpreadsheet\Style\NumberFormat::FORMAT_TEXT,
+            'B' => \PhpOffice\PhpSpreadsheet\Style\NumberFormat::FORMAT_TEXT,
+            'C' => \PhpOffice\PhpSpreadsheet\Style\NumberFormat::FORMAT_TEXT,
+            'D' => \PhpOffice\PhpSpreadsheet\Style\NumberFormat::FORMAT_TEXT,
+            'E' => 'yyyy-mm-dd',
+            'F' => 'yyyy-mm-dd',
+        ], $template->columnFormats());
+    }
+
+    public function test_impor_siswa_menerima_tanggal_excel_serial_dan_format_indonesia(): void
+    {
+        $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
+        $tanggalMulai = ExcelDate::dateTimeToExcel(new \DateTimeImmutable('2026-01-15'));
+        $tanggalSelesai = ExcelDate::dateTimeToExcel(new \DateTimeImmutable('2027-12-31'));
+
+        $this->actingAs($admin)->post(route('siswa.import'), [
+            'file' => $this->fileExcel(
+                ['NIS', 'Nama', 'Jenjang', 'Kelas', 'Jenis Kelamin', 'Alamat', 'Nama Wali', 'Nomor Telepon', 'Periode Mulai', 'Periode Selesai'],
+                [
+                    ['20269994', 'Siswa Serial Excel', 'SDLB', '1', null, null, null, null, $tanggalMulai, $tanggalSelesai],
+                    ['20269995', 'Siswa Tanggal Lokal', 'SDLB', '2', null, null, null, null, '15/01/2026', '31/12/2027'],
+                ],
+                'siswa-periode.xlsx'
+            ),
+        ])->assertRedirect(route('siswa.index'))
+            ->assertSessionHas('berhasil', '2 data siswa berhasil diimpor.');
+
+        foreach (['20269994', '20269995'] as $nis) {
+            $siswa = Siswa::where('nis', $nis)->firstOrFail();
+            $this->assertSame('2026-01-15', $siswa->periode_mulai->toDateString());
+            $this->assertSame('2027-12-31', $siswa->periode_selesai->toDateString());
+        }
     }
 
     public function test_impor_siswa_membatalkan_semua_baris_jika_ada_nis_duplikat(): void
