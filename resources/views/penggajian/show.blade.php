@@ -4,7 +4,7 @@
 <div class="card table-wrap" style="margin-top14px"><table><thead><tr><th>Nama Pegawai/Guru</th><th>Gaji Pokok</th><th>Transportasi</th><th>BPJS</th><th>Tunjangan Lain</th><th>Total Penghasilan</th><th>Status</th><th>Deteksi Anomali</th><th>Aksi / Slip</th></tr></thead><tbody>
 @forelse($periode->detail as $item)
 <tr>
-    <td>{{ $item->pegawai->nama }}</td>
+    <td>{{ $item->pegawai?->nama ?? ('Data pegawai tidak ditemukan (ID: ' . $item->pegawai_id . ')') }}</td>
     <td>Rp {{ number_format($item->gaji_pokok,0,',','.') }}</td>
     <td>Rp {{ number_format($item->tunjangan_transportasi,0,',','.') }}</td>
     <td>Rp {{ number_format($item->tunjangan_bpjs,0,',','.') }}</td>

@@ -6,7 +6,7 @@
     <div class="card table-wrap"><table><thead><tr><th>Pegawai</th><th>Gaji Pokok</th><th>Transportasi</th><th>BPJS</th><th>Tunjangan Lain</th><th>Total Tunjangan</th><th>Berlaku Mulai</th><th>Status</th><th>Aksi</th></tr></thead><tbody>
     @forelse($komponen as $item)
         <tr>
-            <td>{{ $item->pegawai->nama }}</td>
+            <td>{{ $item->pegawai?->nama ?? ('Data pegawai tidak ditemukan (ID: ' . $item->pegawai_id . ')') }}</td>
             <td>Rp {{ number_format($item->gaji_pokok,0,',','.') }}</td>
             <td>Rp {{ number_format($item->tunjangan_transportasi,0,',','.') }}</td>
             <td>Rp {{ number_format($item->tunjangan_bpjs,0,',','.') }}</td>
@@ -46,7 +46,7 @@
 @forelse($detail as $item)
     @php($badgeClass = $item->status === 'Dibayarkan' || $item->status === 'Disetujui' ? 'badge-success' : ($item->status === 'Ditolak' ? 'badge-danger' : 'badge-warning'))
     <tr>
-        <td>{{ $item->pegawai->nama }}</td>
+        <td>{{ $item->pegawai?->nama ?? ('Data pegawai tidak ditemukan (ID: ' . $item->pegawai_id . ')') }}</td>
         <td>{{ $item->periode->bulan }}/{{ $item->periode->tahun }}</td>
         <td>Rp {{ number_format($item->total_gaji,0,',','.') }}</td>
         <td><span class="badge {{ $badgeClass }}">{{ $item->status }}</span></td>

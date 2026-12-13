@@ -83,6 +83,9 @@ class PenggajianService
             if ($detail->status !== 'Ditolak') {
                 throw new InvalidArgumentException('Hanya penggajian yang ditolak yang dapat diperbaiki dan diajukan ulang.');
             }
+            if (!$detail->pegawai) {
+                throw new InvalidArgumentException('Data pegawai untuk penggajian ini tidak ditemukan.');
+            }
 
             $periode = PeriodePenggajian::whereKey($detail->periode_penggajian_id)->lockForUpdate()->firstOrFail();
             $gajiPokok = (float) $data['gaji_pokok'];
@@ -127,6 +130,9 @@ class PenggajianService
     {
         if ($detail->status !== 'Draft') {
             throw new InvalidArgumentException('Baris penggajian harus berstatus Draft untuk diajukan.');
+        }
+        if (!$detail->pegawai) {
+            throw new InvalidArgumentException('Data pegawai untuk penggajian ini tidak ditemukan.');
         }
         $detail->update(['status' => 'Menunggu Persetujuan']);
         $this->log->catat('MENGAJUKAN', 'Penggajian Pegawai', $detail->id, 'Mengajukan gaji ' . $detail->pegawai->nama . ' untuk persetujuan');

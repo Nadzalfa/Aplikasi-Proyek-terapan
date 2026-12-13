@@ -508,6 +508,26 @@ class BisnisTahapDuaTest extends TestCase
         );
     }
 
+    public function test_hal_penggajian_tetap_tampil_jika_komponen_tidak_memiliki_pegawai(): void
+    {
+        $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
+        $this->actingAs($admin);
+
+        \Illuminate\Support\Facades\DB::statement('PRAGMA defer_foreign_keys = ON');
+        \Illuminate\Support\Facades\DB::table('komponen_gaji')->insert([
+            'pegawai_id' => 999999,
+            'gaji_pokok' => 100000,
+            'tunjangan' => 0,
+            'berlaku_mulai' => '2026-01-01',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->get(route('penggajian.index'))
+            ->assertOk()
+            ->assertSee('Data pegawai tidak ditemukan (ID: 999999)');
+    }
+
     public function test_penggajian_dapat_difilter_berdasarkan_status_pembayaran(): void
     {
         $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();

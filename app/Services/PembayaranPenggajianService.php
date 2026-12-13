@@ -38,6 +38,9 @@ class PembayaranPenggajianService
             if ($detail->status !== 'Disetujui' || $detail->kasKeluar()->exists()) {
                 throw new InvalidArgumentException('Status gaji pegawai sudah berubah atau sudah dibayar.');
             }
+            if (!$detail->pegawai) {
+                throw new InvalidArgumentException('Data pegawai untuk penggajian ini tidak ditemukan.');
+            }
 
             $kas = Akun::where('kode', '1001')->lockForUpdate()->firstOrFail();
             if ($this->hitungSaldoKas() < (float) $detail->total_gaji) {

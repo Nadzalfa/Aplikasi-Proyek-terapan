@@ -33,7 +33,9 @@ class KomponenGajiController extends Controller
         $data = $request->validated();
         $pegawai = Pegawai::findOrFail($data['pegawai_id']);
         $data['berlaku_mulai'] = $pegawai->periode_mulai?->toDateString() ?? $data['berlaku_mulai'];
-        $data['berlaku_selesai'] = $pegawai->periode_selesai?->toDateString();
+        if ($pegawai->periode_selesai) {
+            $data['berlaku_selesai'] = $pegawai->periode_selesai->toDateString();
+        }
         $data['tunjangan'] = (float) $data['tunjangan_transportasi']
             + (float) $data['tunjangan_bpjs']
             + (float) $data['tunjangan_lain'];
