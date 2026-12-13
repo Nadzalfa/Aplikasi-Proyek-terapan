@@ -653,6 +653,44 @@ class BisnisTahapDuaTest extends TestCase
             ->assertHeader('content-type', 'application/pdf');
     }
 
+    public function test_deteksi_anomali_membandingkan_riwayat_terakhir_pegawai(): void
+    {
+        $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
+        $this->actingAs($admin);
+        $pegawai = Pegawai::firstOrFail();
+
+        $periodeOktober = PeriodePenggajian::create([
+            'bulan' => '10',
+            'tahun' => '2026',
+            'status' => 'Draft',
+            'total_gaji' => 3000000,
+            'dibuat_oleh' => $admin->id,
+        ]);
+        $periodeOktober->detail()->create([
+            'pegawai_id' => $pegawai->id,
+            'gaji_pokok' => 3000000,
+            'tunjangan' => 0,
+            'total_gaji' => 3000000,
+        ]);
+
+        PeriodePenggajian::create([
+            'bulan' => '11',
+            'tahun' => '2026',
+            'status' => 'Draft',
+            'total_gaji' => 0,
+            'dibuat_oleh' => $admin->id,
+        ]);
+
+        $periodeDesember = app(PenggajianService::class)->buatPeriode('12', '2026');
+        $detailPegawai = $periodeDesember->detail()->where('pegawai_id', $pegawai->id)->firstOrFail();
+
+        $this->assertTrue($detailPegawai->indikator_anomali);
+        $this->assertSame(
+            'Perubahan nominal melebihi 10% dibanding periode sebelumnya.',
+            $detailPegawai->keterangan_anomali
+        );
+    }
+
     public function test_pembayaran_ditolak_bila_saldo_tidak_cukup(): void
     {
         $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
@@ -714,7 +752,19 @@ class BisnisTahapDuaTest extends TestCase
             'diproses_pada' => now(),
         ]);
 
+        $this->get(route('penggajian.index'))
+            ->assertOk()
+            ->assertSee('Penggajian Ditolak')
+            ->assertSee('Periksa kembali nominal tunjangan.')
+            ->assertSee(route('penggajian.detail.edit', $detail), false);
+
         $this->get(route('penggajian.show', $periode))
+            ->assertOk()
+            ->assertSee('Perbaiki & Ajukan Ulang')
+            ->assertSee('Periksa kembali nominal tunjangan.')
+            ->assertSee(route('penggajian.detail.edit', $detail), false);
+
+        $this->get(route('penggajian.detail.show', $detail))
             ->assertOk()
             ->assertSee('Perbaiki & Ajukan Ulang')
             ->assertSee('Periksa kembali nominal tunjangan.')

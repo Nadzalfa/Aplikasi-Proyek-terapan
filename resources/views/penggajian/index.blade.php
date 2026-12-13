@@ -24,6 +24,24 @@
 </section>
 
 <section class="dashboard-section">
+    <div class="section-heading"><span class="section-marker marker-transaksi">Perlu Diperbaiki</span><h2>Penggajian Ditolak</h2></div>
+    <div class="card table-wrap"><table><thead><tr><th>Periode</th><th>Nama Pegawai/Guru</th><th>Total Penghasilan</th><th>Alasan Penolakan</th><th>Aksi</th></tr></thead><tbody>
+    @forelse($penggajianDitolak as $item)
+        <tr>
+            <td>{{ $item->periode->bulan }}/{{ $item->periode->tahun }}</td>
+            <td>{{ $item->pegawai?->nama ?? ('Data pegawai tidak ditemukan (ID: ' . $item->pegawai_id . ')') }}</td>
+            <td>Rp {{ number_format($item->total_gaji,0,',','.') }}</td>
+            <td>{{ $item->alasan_penolakan ?: 'Alasan penolakan belum dicatat.' }}</td>
+            <td><a class="btn btn-primary" href="{{ route('penggajian.detail.edit', $item) }}">Perbaiki &amp; Ajukan Ulang</a></td>
+        </tr>
+    @empty
+        <tr><td colspan="5" class="empty">Belum ada penggajian yang ditolak</td></tr>
+    @endforelse
+    </tbody></table></div>
+    <div class="pagination">{{ $penggajianDitolak->links() }}</div>
+</section>
+
+<section class="dashboard-section">
     <div class="section-heading"><span class="section-marker marker-master">Riwayat</span><h2>Riwayat Penggajian</h2></div>
     <form class="filter-bar card card-pad" method="GET">
         <label class="field">Tahun

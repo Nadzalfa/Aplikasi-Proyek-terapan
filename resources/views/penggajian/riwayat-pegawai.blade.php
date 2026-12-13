@@ -22,6 +22,7 @@
                 <th>Status</th>
                 <th>Metode Pembayaran</th>
                 <th>Tanggal Pembayaran</th>
+                <th>Aksi</th>
             </tr>
         </thead>
         <tbody>
@@ -34,12 +35,24 @@
                     <td>Rp {{ number_format($item->tunjangan_bpjs, 0, ',', '.') }}</td>
                     <td>Rp {{ number_format($item->tunjangan_lain, 0, ',', '.') }}</td>
                     <td>Rp {{ number_format($item->total_gaji, 0, ',', '.') }}</td>
-                    <td><span class="badge {{ $badgeClass }}">{{ $item->status }}</span></td>
+                    <td>
+                        <span class="badge {{ $badgeClass }}">{{ $item->status }}</span>
+                        @if($item->status === 'Ditolak')
+                            <div>{{ $item->alasan_penolakan ?: 'Alasan penolakan belum dicatat.' }}</div>
+                        @endif
+                    </td>
                     <td>{{ $item->kasKeluar?->metode_pembayaran ?? '-' }}</td>
                     <td>{{ $item->tanggal_pembayaran?->format('d/m/Y') ?? '-' }}</td>
+                    <td>
+                        @if($item->status === 'Ditolak')
+                            <a class="btn btn-primary" href="{{ route('penggajian.detail.edit', $item) }}">Perbaiki &amp; Ajukan Ulang</a>
+                        @else
+                            -
+                        @endif
+                    </td>
                 </tr>
             @empty
-                <tr><td colspan="9" class="empty">Belum ada riwayat penggajian</td></tr>
+                <tr><td colspan="10" class="empty">Belum ada riwayat penggajian</td></tr>
             @endforelse
         </tbody>
     </table>

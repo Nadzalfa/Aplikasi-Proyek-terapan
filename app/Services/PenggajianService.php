@@ -167,25 +167,30 @@ class PenggajianService
 
     private function deteksiAnomali(int $pegawaiId, string $bulan, string $tahun, float $totalGaji): array
     {
-        $periodeSebelumnya = PeriodePenggajian::get()
-            ->filter(fn ($item) =>
-                ((int) $item->tahun < (int) $tahun)
-                || (((int) $item->tahun === (int) $tahun) && ((int) $item->bulan < (int) $bulan))
-            )
-            ->sortByDesc(fn ($item) => ((int) $item->tahun * 100) + (int) $item->bulan)
-            ->first();
-
         $anomali = false;
         $keteranganAnomali = null;
-        if ($periodeSebelumnya) {
-            $detailSebelumnya = $periodeSebelumnya->detail()->where('pegawai_id', $pegawaiId)->first();
-            if ($detailSebelumnya && (float) $detailSebelumnya->total_gaji > 0) {
-                $perubahan = abs($totalGaji - (float) $detailSebelumnya->total_gaji)
-                    / (float) $detailSebelumnya->total_gaji * 100;
-                if ($perubahan > 10) {
-                    $anomali = true;
-                    $keteranganAnomali = 'Perubahan nominal melebihi 10% dibanding periode sebelumnya.';
-                }
+        $bulan = str_pad($bulan, 2, '0', STR_PAD_LEFT);
+        $detailSebelumnya = DetailPenggajian::query()
+            ->join('periode_penggajian', 'periode_penggajian.id', '=', 'detail_penggajian.periode_penggajian_id')
+            ->where('detail_penggajian.pegawai_id', $pegawaiId)
+            ->where(function ($query) use ($bulan, $tahun) {
+                $query->where('periode_penggajian.tahun', '<', $tahun)
+                    ->orWhere(function ($query) use ($bulan, $tahun) {
+                        $query->where('periode_penggajian.tahun', $tahun)
+                            ->where('periode_penggajian.bulan', '<', $bulan);
+                    });
+            })
+            ->orderByDesc('periode_penggajian.tahun')
+            ->orderByDesc('periode_penggajian.bulan')
+            ->select('detail_penggajian.*')
+            ->first();
+
+        if ($detailSebelumnya && (float) $detailSebelumnya->total_gaji > 0) {
+            $perubahan = abs($totalGaji - (float) $detailSebelumnya->total_gaji)
+                / (float) $detailSebelumnya->total_gaji * 100;
+            if ($perubahan > 10) {
+                $anomali = true;
+                $keteranganAnomali = 'Perubahan nominal melebihi 10% dibanding periode sebelumnya.';
             }
         }
 

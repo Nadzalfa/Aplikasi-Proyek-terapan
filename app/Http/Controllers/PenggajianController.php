@@ -37,6 +37,13 @@ class PenggajianController extends Controller
                 ->latest()
                 ->paginate(20, ['*'], 'komponen_page')
                 ->withQueryString(),
+            'penggajianDitolak' => DetailPenggajian::query()
+                ->where('status', 'Ditolak')
+                ->when($tahun, fn ($query) => $query->whereHas('periode', fn ($periode) => $periode->where('tahun', $tahun)))
+                ->with(['pegawai', 'periode'])
+                ->orderByDesc('id')
+                ->paginate(20, ['*'], 'ditolak_page')
+                ->withQueryString(),
             'detail' => DetailPenggajian::query()
                 ->select('pegawai_id')
                 ->selectRaw('MAX(id) as detail_id, COUNT(*) as jumlah_periode, SUM(total_gaji) as total_gaji')
