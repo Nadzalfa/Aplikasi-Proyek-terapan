@@ -205,6 +205,40 @@ class FrontendTahapTigaTest extends TestCase
         ]);
     }
 
+    public function test_dropdown_jabatan_mendukung_kategori_guru_pegawai_tambahan(): void
+    {
+        $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
+        $kategori = [
+            'Guru SDLB' => 'GSD',
+            'Guru SMPLB' => 'GSMP',
+            'Guru SMALB' => 'GSMA',
+            'Bendahara' => 'BDH',
+            'Guru Shadow' => 'GSH',
+        ];
+
+        $halamanTambah = $this->actingAs($admin)->get(route('pegawai.create'))->assertOk();
+        foreach (array_keys($kategori) as $jabatan) {
+            $halamanTambah->assertSee('value="' . $jabatan . '"', false);
+        }
+
+        foreach ($kategori as $jabatan => $prefix) {
+            $nama = 'Pegawai ' . $jabatan;
+            $this->post(route('pegawai.store'), [
+                'nama' => $nama,
+                'jabatan' => $jabatan,
+            ])->assertRedirect(route('pegawai.index'))
+                ->assertSessionHasNoErrors();
+
+            $pegawai = Pegawai::where('nama', $nama)->firstOrFail();
+            $this->assertSame($prefix . '-001', $pegawai->nip);
+
+            $halamanEdit = $this->get(route('pegawai.edit', $pegawai))->assertOk();
+            foreach (array_keys($kategori) as $opsiJabatan) {
+                $halamanEdit->assertSee('value="' . $opsiJabatan . '"', false);
+            }
+        }
+    }
+
     public function test_nomor_telepon_siswa_dibatasi_maksimal_15_angka(): void
     {
         $payload = [

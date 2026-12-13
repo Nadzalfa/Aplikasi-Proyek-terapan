@@ -64,7 +64,7 @@ Aplikasi ini adalah sistem informasi berbasis web yang dirancang khusus untuk me
 
 ### 5.1. Modul Master Data Pegawai & Komponen Gaji
 * Menyimpan informasi dasar pegawai (ID/NIP, Nama Lengkap, Jabatan, Status Aktif, Nomor Rekening).
-* Jabatan dipilih dari kategori **Guru**, **Staf**, atau **Kepala Sekolah**. NIP dibuat otomatis berurutan per kategori: **GR-001** untuk Guru, **STF-001** untuk Staf, dan **KPL-001** untuk Kepala Sekolah.
+* Jabatan dipilih dari kategori **Guru**, **Guru SDLB**, **Guru SMPLB**, **Guru SMALB**, **Bendahara**, **Kepala Sekolah**, **Guru Shadow**, atau **Staf**. NIP dibuat otomatis berurutan per kategori dengan prefix masing-masing: **GR**, **GSD**, **GSMP**, **GSMA**, **BDH**, **KPL**, **GSH**, dan **STF**.
 * NIP tidak dapat diedit manual. Jika kategori jabatan berubah, sistem membuat NIP berikutnya dengan prefix kategori baru; data jabatan lama seperti “Staf Tata Usaha” dinormalisasi menjadi “Staf”.
 * Nama Bank dipilih melalui dropdown yang berisi BCA, BRI, BNI, Bank Mandiri, BTN, BSI, CIMB Niaga, dan Bank Danamon; pilihan bank boleh dikosongkan.
 * Mengatur nominal **Gaji Pokok** dan **Tunjangan** untuk masing-masing pegawai.

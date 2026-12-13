@@ -8,9 +8,13 @@ use InvalidArgumentException;
 class NomorIndukPegawaiService
 {
     public const PREFIX_NIP = [
-        'Guru' => 'GR',
-        'Staf' => 'STF',
+        'Guru SDLB' => 'GSD',
+        'Guru SMPLB' => 'GSMP',
+        'Guru SMALB' => 'GSMA',
+        'Bendahara' => 'BDH',
         'Kepala Sekolah' => 'KPL',
+        'Guru Shadow' => 'GSH',
+        'Staf' => 'STF',
     ];
 
     public function berikutnya(string $jabatan): string
