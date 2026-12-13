@@ -28,7 +28,14 @@ class KasMasukController extends Controller
         }
 
         return view('kas-masuk.create', [
-            'siswa' => Siswa::where('aktif', true)->get(),
+            'siswa' => Siswa::where('aktif', true)
+                ->with(['kasMasuk' => fn ($query) => $query
+                    ->where('jenis_sumber', 'SPP')
+                    ->whereNull('dibatalkan_pada')])
+                ->orderBy('nama')
+                ->get()
+                ->filter(fn (Siswa $siswa) => $siswa->memilikiTagihanSppBelumLunas())
+                ->values(),
             'sumberDana' => SumberDana::where('aktif', true)->orderBy('jenis')->orderBy('nama')->get(),
             'jenisTerpilih' => $jenisTerpilih,
             'siswaTerpilih' => $request->query('siswa_id'),

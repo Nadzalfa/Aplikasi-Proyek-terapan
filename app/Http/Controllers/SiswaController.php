@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\SimpanSiswaRequest;
-use App\Models\KasMasuk;
 use App\Models\NominalSppJenjang;
 use App\Models\Siswa;
 use App\Services\LogAktivitasService;
@@ -63,7 +62,7 @@ class SiswaController extends Controller
             $tahun = $tahunDefault;
         }
 
-        $tagihan = $this->tagihanSpp($siswa)
+        $tagihan = $siswa->tagihanSpp()
             ->filter(fn ($item) => (int) substr($item['periode'], 0, 4) === $tahun)
             ->values();
         $tunggakan = $tagihan->where('status', 'Tunggakan');
@@ -92,46 +91,13 @@ class SiswaController extends Controller
 
         return response()->json([
             'nominal_spp' => $siswa->nominal_spp !== null ? (float) $siswa->nominal_spp : null,
-            'tagihan' => $this->tagihanSpp($siswa)
+            'tagihan' => $siswa->tagihanSpp()
                 ->where('status', '!=', 'Lunas')
                 ->map(fn ($item) => ['periode' => $item['periode'], 'label' => $item['label']])
                 ->values(),
         ]);
     }
 
-    private function tagihanSpp(Siswa $siswa)
-    {
-        if (!$siswa->periode_mulai || !$siswa->periode_selesai) {
-            return collect();
-        }
-
-        $pembayaran = KasMasuk::where('siswa_id', $siswa->id)
-            ->where('jenis_sumber', 'SPP')
-            ->whereNull('dibatalkan_pada')
-            ->get()
-            ->keyBy(fn ($item) => ($item->periode_spp ?? $item->tanggal)->format('Y-m'));
-
-        $bulanMulai = $siswa->periode_mulai->copy()->startOfMonth();
-        $bulanSelesai = $siswa->periode_selesai->copy()->startOfMonth();
-        $bulanIni = now()->startOfMonth();
-        $tagihan = collect();
-
-        for ($bulan = $bulanMulai->copy(); $bulan->lte($bulanSelesai); $bulan->addMonth()) {
-            $pembayaranBulan = $pembayaran->get($bulan->format('Y-m'));
-            $status = $pembayaranBulan
-                ? 'Lunas'
-                : ($bulan->lt($bulanIni) ? 'Tunggakan' : 'Belum Dibayar');
-
-            $tagihan->push([
-                'periode' => $bulan->toDateString(),
-                'label' => $bulan->copy()->locale('id')->translatedFormat('F Y'),
-                'status' => $status,
-                'pembayaran' => $pembayaranBulan,
-            ]);
-        }
-
-        return $tagihan;
-    }
     public function create()
     {
         $nominalSpp = NominalSppJenjang::whereIn('jenjang', ['SDLB', 'SMPLB', 'SMALB'])

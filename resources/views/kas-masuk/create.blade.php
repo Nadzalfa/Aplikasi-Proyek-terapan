@@ -13,6 +13,7 @@
         bulanSpp: [],
         periodeSpp: @js(old('periode_spp', request('periode_spp', ''))),
         requestedPeriodeSpp: @js(old('periode_spp', request('periode_spp', ''))),
+        periodeSppTerkunci: false,
         errorSpp: '',
         infoUrl: @js(route('kas-masuk.spp-info', ['siswa' => '__SISWA__'])),
         filteredSiswa() {
@@ -30,12 +31,17 @@
             const selected = this.siswaOptions.find(item => item.id === this.siswaId);
             this.siswaQuery = selected ? selected.label : '';
         },
+        labelPeriodeSpp() {
+            const bulan = this.bulanSpp.find(item => item.periode === this.periodeSpp);
+            return bulan ? bulan.label : '';
+        },
         pilihSiswaDariDaftar(item) {
             this.siswaId = item.id;
             this.siswaQuery = item.label;
             this.openSiswa = false;
             this.periodeSpp = '';
             this.requestedPeriodeSpp = '';
+            this.periodeSppTerkunci = false;
             this.pilihSiswa();
         },
         async pilihSiswa() {
@@ -52,9 +58,11 @@
                 const periodeDipilih = this.requestedPeriodeSpp || this.periodeSpp;
                 if (this.bulanSpp.some(item => item.periode === periodeDipilih)) {
                     this.periodeSpp = periodeDipilih;
+                    this.periodeSppTerkunci = Boolean(this.requestedPeriodeSpp);
                     this.requestedPeriodeSpp = '';
                 } else {
                     this.periodeSpp = '';
+                    this.periodeSppTerkunci = false;
                 }
             } catch (error) {
                 this.errorSpp = error.message;
@@ -107,7 +115,14 @@
             </div>
         </template>
         <template x-if="jenis!=='SPP'"><label class="field"><span x-text="jenis==='Dana BOS'?'Nama Sumber Dana BOS':'Nama Donatur'"></span><select name="sumber_dana_id" x-bind:required="jenis!=='SPP'"><option value="">Pilih sumber dana</option>@foreach($sumberDana as $item)<option value="{{ $item->id }}" data-jenis="{{ $item->jenis }}" {{ old('sumber_dana_id')==$item->id?'selected':'' }} x-bind:hidden="'{{ $item->jenis }}'!==jenis">{{ $item->nama }}</option>@endforeach</select></label></template>
-        <template x-if="jenis==='SPP'">
+        <template x-if="jenis==='SPP' && periodeSppTerkunci">
+            <label class="field">Periode SPP
+                <input type="text" :value="labelPeriodeSpp()" readonly>
+                <input type="hidden" name="periode_spp" x-model="periodeSpp">
+                <small>Bulan mengikuti tombol Bayar yang dipilih.</small>
+            </label>
+        </template>
+        <template x-if="jenis==='SPP' && !periodeSppTerkunci">
             <label class="field">Bulan SPP
                 <select name="periode_spp" x-model="periodeSpp" required>
                     <option value="">Pilih bulan SPP</option>

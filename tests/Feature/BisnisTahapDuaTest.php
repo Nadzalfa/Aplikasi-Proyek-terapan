@@ -952,6 +952,33 @@ class BisnisTahapDuaTest extends TestCase
             ->assertSee('625.000');
     }
 
+    public function test_tombol_bayar_dari_detail_spp_mengunci_bulan_yang_dipilih(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-06'));
+        $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
+        $siswa = Siswa::firstOrFail();
+        $siswa->update([
+            'periode_mulai' => '2026-08-01',
+            'periode_selesai' => '2026-12-31',
+        ]);
+        $bayarBulanAgustus = route('kas-masuk.create', [
+            'jenis_sumber' => 'SPP',
+            'siswa_id' => $siswa->id,
+            'periode_spp' => '2026-08-01',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('data-spp.show', $siswa))
+            ->assertOk()
+            ->assertSee($bayarBulanAgustus, false);
+
+        $this->get($bayarBulanAgustus)
+            ->assertOk()
+            ->assertSee("requestedPeriodeSpp: '2026-08-01'", false)
+            ->assertSee('jenis===\'SPP\' && periodeSppTerkunci', false)
+            ->assertSee('name="periode_spp" x-model="periodeSpp"', false);
+    }
+
     public function test_pembayaran_transfer_wajib_memiliki_bukti_dan_bukti_dapat_diunduh(): void
     {
         Storage::fake('local');
@@ -1025,6 +1052,55 @@ class BisnisTahapDuaTest extends TestCase
         $this->get(route('kas-masuk.create', ['jenis_sumber' => 'SPP']))
             ->assertSee('Pembayaran SPP siswa ini untuk bulan dan tahun tersebut sudah tercatat.');
         $this->assertSame(1, KasMasuk::where('jenis_sumber', 'SPP')->where('siswa_id', $siswa->id)->count());
+    }
+
+    public function test_dropdown_pembayaran_spp_hanya_menyembunyikan_siswa_yang_semua_tagihannya_lunas(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-06'));
+        $admin = User::where('email', 'bendahara@slbminibakti.sch.id')->firstOrFail();
+        $siswaSebagianLunas = Siswa::create([
+            'nis' => '2026998',
+            'nama' => 'Siswa Sebagian Lunas',
+            'jenjang' => 'SDLB',
+            'kelas' => '1',
+            'nominal_spp' => 625000,
+            'periode_mulai' => '2026-10-01',
+            'periode_selesai' => '2026-11-30',
+            'aktif' => true,
+        ]);
+        $siswaSemuaLunas = Siswa::create([
+            'nis' => '2026999',
+            'nama' => 'Siswa Semua Lunas',
+            'jenjang' => 'SDLB',
+            'kelas' => '1',
+            'nominal_spp' => 625000,
+            'periode_mulai' => '2026-10-01',
+            'periode_selesai' => '2026-11-30',
+            'aktif' => true,
+        ]);
+
+        foreach ([
+            [$siswaSebagianLunas, '2026-10-01'],
+            [$siswaSemuaLunas, '2026-10-01'],
+            [$siswaSemuaLunas, '2026-11-01'],
+        ] as $index => [$siswa, $periode]) {
+            KasMasuk::create([
+                'nomor_transaksi' => 'SPP-DROPDOWN-' . $index,
+                'jenis_sumber' => 'SPP',
+                'siswa_id' => $siswa->id,
+                'jenjang' => $siswa->jenjang,
+                'periode_spp' => $periode,
+                'tanggal' => $periode,
+                'nominal' => 625000,
+                'dibuat_oleh' => $admin->id,
+            ]);
+        }
+
+        $this->actingAs($admin)
+            ->get(route('kas-masuk.create', ['jenis_sumber' => 'SPP']))
+            ->assertOk()
+            ->assertSee($siswaSebagianLunas->nis . ' - ' . $siswaSebagianLunas->nama)
+            ->assertDontSee($siswaSemuaLunas->nis . ' - ' . $siswaSemuaLunas->nama);
     }
 
     public function test_nominal_spp_otomatis_periode_bulanan_dan_peringatan_tunggakan(): void

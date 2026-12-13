@@ -39,4 +39,57 @@ class Siswa extends Model
     {
         return $this->hasMany(KasMasuk::class, 'siswa_id');
     }
+
+    public function tagihanSpp()
+    {
+        if (!$this->periode_mulai || !$this->periode_selesai) {
+            return collect();
+        }
+
+        $pembayaran = $this->relationLoaded('kasMasuk')
+            ? $this->kasMasuk->filter(fn ($item) => $item->jenis_sumber === 'SPP' && !$item->dibatalkan_pada)
+            : $this->kasMasuk()
+                ->where('jenis_sumber', 'SPP')
+                ->whereNull('dibatalkan_pada')
+                ->get();
+        $pembayaran = $pembayaran->keyBy(fn ($item) => ($item->periode_spp ?? $item->tanggal)->format('Y-m'));
+
+        $bulanMulai = $this->periode_mulai->copy()->startOfMonth();
+        $bulanSelesai = $this->periode_selesai->copy()->startOfMonth();
+        $bulanIni = now()->startOfMonth();
+        $tagihan = collect();
+
+        for ($bulan = $bulanMulai->copy(); $bulan->lte($bulanSelesai); $bulan->addMonth()) {
+            $pembayaranBulan = $pembayaran->get($bulan->format('Y-m'));
+            $status = $pembayaranBulan
+                ? 'Lunas'
+                : ($bulan->lt($bulanIni) ? 'Tunggakan' : 'Belum Dibayar');
+
+            $tagihan->push([
+                'periode' => $bulan->toDateString(),
+                'label' => $bulan->copy()->locale('id')->translatedFormat('F Y'),
+                'status' => $status,
+                'pembayaran' => $pembayaranBulan,
+            ]);
+        }
+
+        return $tagihan;
+    }
+
+    public function memilikiTagihanSppBelumLunas(): bool
+    {
+        $hariIni = now()->startOfDay();
+        if (
+            !$this->aktif
+            || $this->nominal_spp === null
+            || !$this->periode_mulai
+            || !$this->periode_selesai
+            || $this->periode_mulai->gt($hariIni)
+            || $this->periode_mulai->gt($this->periode_selesai)
+        ) {
+            return false;
+        }
+
+        return $this->tagihanSpp()->contains(fn ($item) => $item['status'] !== 'Lunas');
+    }
 }
